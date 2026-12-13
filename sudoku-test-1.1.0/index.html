@@ -10,6 +10,11 @@
   <link rel="stylesheet" href="style.css">
   <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
   
+  <style>
+    #toolbar button.btn-creation { background: #e2f0e5; color: #205b35; border-color: #83aa8d; }
+    #toolbar button.btn-generation { background: #e3edf9; color: #204f83; border-color: #8ca9ce; }
+    #toolbar .label-generation { color: #204f83; }
+  </style>
 </head>
 
 
@@ -31,17 +36,17 @@
     <div class="toolbar-row">
       <span class="toolbar-label">Nouvelle grille :</span>
 
-      <button onclick="if (confirmerNouvelleGrille()) nouvelleGrille()">Grille vide</button>
+      <button class="btn-creation" onclick="if (confirmerNouvelleGrille()) nouvelleGrille()">Grille vide</button>
 
-      <button onclick="scannerGrille()">Scanner grille</button>
+      <button class="btn-creation" onclick="scannerGrille()">Scanner grille</button>
     </div>
     <div class="toolbar-row">
-      <span class="toolbar-label">Générer une grille :</span>
+      <span class="toolbar-label label-generation">Générer une grille :</span>
       <div style="display:flex;flex-wrap:wrap;gap:4px">
-        <button onclick="genererDepuisBouton('facile')">Facile</button>
-        <button onclick="genererDepuisBouton('moyen')">Moyen</button>
-        <button onclick="genererDepuisBouton('difficile')">Difficile</button>
-        <button onclick="genererDepuisBouton('expert')">Expert</button>
+        <button class="btn-generation" onclick="genererDepuisBouton('facile')">Facile</button>
+        <button class="btn-generation" onclick="genererDepuisBouton('moyen')">Moyen</button>
+        <button class="btn-generation" onclick="genererDepuisBouton('difficile')">Difficile</button>
+        <button class="btn-generation" onclick="genererDepuisBouton('expert')">Expert</button>
       </div>
       <button onclick="analyserStatsGrille()">Stats grille</button>
     </div>
