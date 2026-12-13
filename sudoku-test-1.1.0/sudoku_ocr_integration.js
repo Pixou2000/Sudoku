@@ -20,5 +20,9 @@ window.addEventListener('message',e=>{
  if(grille.some(r=>r.some(Boolean))&&!confirm('Remplacer la grille actuelle ? Sauvegardez-la avant si nécessaire.'))return;
  nouvelleGrille();
  for(let l=0;l<9;l++)for(let c=0;c<9;c++)grille[l][c]=g[l][c];
+ const d=new Date();
+ const pad=n=>String(n).padStart(2,"0");
+ nomSauvegarde=`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-OCR-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+ afficherNomPartie();
  fermerScanner();validerGrilleDepart();
 });

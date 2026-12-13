@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.1.0 TEST 1";
+const VERSION_APP = "v1.1.0 TEST 2";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -84,7 +84,8 @@ function ajusterCanvas() {
     let hauteurMax = window.innerHeight * 0.58;
 
     let taille = Math.min(largeurMax, hauteurMax) - marge;
-    taille = Math.max(320, Math.min(taille, 620));
+    taille = window.innerWidth <= 760 ? Math.min(window.innerWidth - 16, 620) : Math.max(320, Math.min(taille, 620));
+    taille = Math.floor(taille);
 
     canvas.width = taille;
     canvas.height = taille;
@@ -1647,8 +1648,8 @@ function effacerCouleurSelectionBouton() {
 function celluleDepuisPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
 
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
+    const x = (clientX - rect.left) * canvas.width / rect.width;
+    const y = (clientY - rect.top) * canvas.height / rect.height;
 
     let c = Math.floor(x / tailleCell);
     let l = Math.floor(y / tailleCell);
