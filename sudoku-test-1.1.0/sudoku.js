@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.1.0 TEST 3";
+const VERSION_APP = "v1.1.0 TEST 5";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -1586,10 +1586,14 @@ function genererNouvellePartieNiveau(niveau) {
     focusGrille();
 }
 
-function genererDepuisSelectNiveau() {
-    const select = document.getElementById("niveauGeneration");
-    const niveau = select ? select.value : "moyen";
+function confirmerNouvelleGrille() {
+    return partieGagnee || !grille.some(r => r.some(Boolean)) ||
+        confirm("Remplacer la grille actuelle ? Sauvegardez-la avant si nécessaire.");
+}
 
+function genererDepuisBouton(niveau) {
+    if (!["facile", "moyen", "difficile", "expert"].includes(niveau)) return;
+    if (!confirmerNouvelleGrille()) return;
     genererNouvellePartieNiveau(niveau);
     focusGrille();
 }

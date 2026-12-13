@@ -31,22 +31,19 @@
     <div class="toolbar-row">
       <span class="toolbar-label">Nouvelle grille :</span>
 
-      <button onclick="nouvelleGrille()">Grille vide</button>
+      <button onclick="if (confirmerNouvelleGrille()) nouvelleGrille()">Grille vide</button>
 
-      <label for="niveauGeneration">Niveau</label>
-      <select id="niveauGeneration">
-        <option value="facile">Facile</option>
-        <option value="moyen" selected>Moyen</option>
-        <option value="difficile">Difficile</option>
-        <option value="expert">Expert</option>
-      </select>
-
-      <button onclick="genererDepuisSelectNiveau()">Générer</button>
-
+      <button onclick="scannerGrille()">Scanner grille</button>
+    </div>
+    <div class="toolbar-row">
+      <span class="toolbar-label">Générer une grille :</span>
+      <div style="display:flex;flex-wrap:wrap;gap:4px">
+        <button onclick="genererDepuisBouton('facile')">Facile</button>
+        <button onclick="genererDepuisBouton('moyen')">Moyen</button>
+        <button onclick="genererDepuisBouton('difficile')">Difficile</button>
+        <button onclick="genererDepuisBouton('expert')">Expert</button>
+      </div>
       <button onclick="analyserStatsGrille()">Stats grille</button>
-
-      <!-- Plus tard -->
-      <button onclick="scannerGrille()">Scanner</button>
     </div>
 
     <!-- Ligne 2 : partie -->
@@ -210,7 +207,7 @@
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.1.0 TEST 3</p>
+        <p><strong>Version :</strong> 1.1.0 TEST 5</p>
 
         <h3>Principe</h3>
         <p>
@@ -221,7 +218,7 @@
         <h3>Démarrage</h3>
         <ul>
           <li><strong>Grille vide</strong> : crée une grille vide à remplir manuellement.</li>
-          <li><strong>Générer</strong> : crée une nouvelle grille automatique selon le niveau choisi.</li>
+          <li><strong>Facile, Moyen, Difficile, Expert</strong> : génère directement une nouvelle grille du niveau choisi.</li>
           <li><strong>Valider grille</strong> : passe du mode préparation au mode jeu.</li>
         </ul>
 
