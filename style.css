@@ -203,16 +203,8 @@ button {
   cursor: pointer;
 }
 
-/* iPad portrait / petits écrans 
-@media (max-width: 900px) {
-    #jeu {
-        flex-direction: column;
-        align-items: center;
-    }
-
-    #clavier {
-        grid-template-columns: repeat(3, 64px);
-        grid-template-rows: repeat(4, 64px);
-        margin-top: 10px;
-    }
-}//
+@media (max-width: 760px) {
+ #jeu { flex-direction: column; align-items: center; gap: 8px; }
+ #sudokuCanvas { max-width: 100%; height: auto; }
+ #clavier { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(4, 44px); }
+}

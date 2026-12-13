@@ -9,14 +9,15 @@
 
   <link rel="stylesheet" href="style.css">
   <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
-  <link rel="manifest" href="manifest.json">
+  
+  <style>
+    #toolbar button.btn-creation { background: #e2f0e5; color: #205b35; border-color: #83aa8d; }
+    #toolbar button.btn-generation { background: #e3edf9; color: #204f83; border-color: #8ca9ce; }
+    #toolbar .label-generation { color: #204f83; }
+  </style>
 </head>
 
-<script>
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js");
-}
-</script>
+
 
 <body>
 
@@ -35,22 +36,19 @@ if ("serviceWorker" in navigator) {
     <div class="toolbar-row">
       <span class="toolbar-label">Nouvelle grille :</span>
 
-      <button onclick="nouvelleGrille()">Grille vide</button>
+      <button class="btn-creation" onclick="if (confirmerNouvelleGrille()) nouvelleGrille()">Grille vide</button>
 
-      <label for="niveauGeneration">Niveau</label>
-      <select id="niveauGeneration">
-        <option value="facile">Facile</option>
-        <option value="moyen" selected>Moyen</option>
-        <option value="difficile">Difficile</option>
-        <option value="expert">Expert</option>
-      </select>
-
-      <button onclick="genererDepuisSelectNiveau()">Générer</button>
-
+      <button class="btn-creation" onclick="scannerGrille()">Scanner grille</button>
+    </div>
+    <div class="toolbar-row">
+      <span class="toolbar-label label-generation">Générer une grille :</span>
+      <div style="display:flex;flex-wrap:wrap;gap:4px">
+        <button class="btn-generation" onclick="genererDepuisBouton('facile')">Facile</button>
+        <button class="btn-generation" onclick="genererDepuisBouton('moyen')">Moyen</button>
+        <button class="btn-generation" onclick="genererDepuisBouton('difficile')">Difficile</button>
+        <button class="btn-generation" onclick="genererDepuisBouton('expert')">Expert</button>
+      </div>
       <button onclick="analyserStatsGrille()">Stats grille</button>
-
-      <!-- Plus tard -->
-      <!-- <button onclick="scannerGrille()">Scanner</button> -->
     </div>
 
     <!-- Ligne 2 : partie -->
@@ -214,7 +212,7 @@ if ("serviceWorker" in navigator) {
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 0.1.0</p>
+        <p><strong>Version :</strong> 1.1.0</p>
 
         <h3>Principe</h3>
         <p>
@@ -225,7 +223,7 @@ if ("serviceWorker" in navigator) {
         <h3>Démarrage</h3>
         <ul>
           <li><strong>Grille vide</strong> : crée une grille vide à remplir manuellement.</li>
-          <li><strong>Générer</strong> : crée une nouvelle grille automatique selon le niveau choisi.</li>
+          <li><strong>Facile, Moyen, Difficile, Expert</strong> : génère directement une nouvelle grille du niveau choisi.</li>
           <li><strong>Valider grille</strong> : passe du mode préparation au mode jeu.</li>
         </ul>
 
@@ -307,5 +305,10 @@ if ("serviceWorker" in navigator) {
   <script src="sudoku_history_ui.js"></script>
   <script src="sudoku.js"></script>
 
+<div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
+<div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
+<iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
+</div>
+<script src="sudoku_ocr_integration.js"></script>
 </body>
 </html>
