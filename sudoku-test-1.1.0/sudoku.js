@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 18.2";
+const VERSION_APP = "v1.2.0 TEST 19";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -1541,12 +1541,12 @@ function genererNouvellePartie(cellsToRemove = 45) {
     focusGrille();
 }
 
-function genererNouvellePartieNiveau(niveau, entree = null) {
+function genererNouvellePartieNiveau(niveau, entree) {
     const matrice = texte => Array.from({length:9}, (_,i) => Array.from(texte.slice(i*9,i*9+9), Number));
-    const resultat = entree ? {puzzle:matrice(entree.grid), solution:matrice(entree.solution)} : generateSudokuByLevel(niveau);
+    const resultat = entree ? {puzzle:matrice(entree.grid), solution:matrice(entree.solution)} : null;
 
     if (!resultat) {
-        alert("Impossible de générer ce niveau");
+        alert("Grille de bibliothèque indisponible");
         return;
     }
 
@@ -1615,6 +1615,25 @@ function confirmerNouvelleGrille() {
         confirm("Remplacer la grille actuelle ? Sauvegardez-la avant si nécessaire.");
 }
 
+function choisirGrilleCycle(niveau, choix, stockage = localStorage, hasard = Math.random) {
+    if (!choix.length) throw Error('Niveau absent');
+    const cle = 'sudoku_cycle_bibliotheque_v1_' + niveau;
+    const brut = stockage.getItem(cle);
+    const ids = brut === null ? [] : JSON.parse(brut);
+    if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string')) throw Error('Cycle invalide');
+    const presents = new Set(choix.map(r => r.id));
+    let vus = new Set(ids.filter(id => presents.has(id)));
+    let disponibles = choix.filter(r => !vus.has(r.id));
+    if (!disponibles.length) {
+        vus = new Set();
+        disponibles = choix;
+    }
+    const entree = disponibles[Math.floor(hasard() * disponibles.length)];
+    vus.add(entree.id);
+    stockage.setItem(cle, JSON.stringify([...vus]));
+    return entree;
+}
+
 async function genererDepuisBouton(niveau) {
     if (!['facile','moyen','difficile','expert'].includes(niveau) || selectionBibliothequeEnCours) return;
     if (!confirmerNouvelleGrille()) return;
@@ -1627,7 +1646,7 @@ async function genererDepuisBouton(niveau) {
         }
         const choix = (await chargementBibliotheque.get(niveau)).filter(r => r.classe.toLowerCase() === niveau);
         if (!choix.length) throw Error('Niveau absent');
-        genererNouvellePartieNiveau(niveau, choix[Math.floor(Math.random()*choix.length)]);
+        genererNouvellePartieNiveau(niveau, choisirGrilleCycle(niveau, choix));
         focusGrille();
     } catch(e) { console.error(e); alert('Bibliothèque indisponible. Réessayez.'); }
     finally { selectionBibliothequeEnCours = false; boutons.forEach(b => b.disabled = false); }
