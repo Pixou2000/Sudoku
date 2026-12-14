@@ -15,6 +15,7 @@
     #toolbar button.btn-generation { background: #e3edf9; color: #204f83; border-color: #8ca9ce; }
     #toolbar .label-generation { color: #204f83; }
   </style>
+  <link rel="manifest" href="manifest.json">
 </head>
 
 
@@ -212,7 +213,7 @@
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.1.0 TEST 5</p>
+        <p><strong>Version :</strong> 1.1.1 TEST</p>
 
         <h3>Principe</h3>
         <p>
@@ -303,12 +304,17 @@
   <script src="sudoku_history.js"></script>
   <script src="sudoku_history_import.js"></script>
   <script src="sudoku_history_ui.js"></script>
-  <script src="sudoku.js"></script>
+  <script src="sudoku.js?v=111test"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
 <iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
 </div>
-<script src="sudoku_ocr_integration.js"></script>
+<script src="sudoku_ocr_integration.js?v=111test"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(console.error);
+}
+</script>
 </body>
 </html>

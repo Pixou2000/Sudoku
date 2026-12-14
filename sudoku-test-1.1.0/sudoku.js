@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.1.0 TEST 6";
+const VERSION_APP = "v1.1.1 TEST";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -579,7 +579,7 @@ function sauvegardeLocaleSilencieuse() {
         }
 
         const data = construireDonneesSauvegarde();
-        localStorage.setItem("sudoku_test110_autosave", JSON.stringify(data));
+        localStorage.setItem("sudoku_autosave", JSON.stringify(data));
     } catch (err) {
         console.error("Erreur autosave :", err);
     }
@@ -587,7 +587,7 @@ function sauvegardeLocaleSilencieuse() {
 
 function chargerAutosaveLocale() {
     try {
-        const brut = localStorage.getItem("sudoku_test110_autosave");
+        const brut = localStorage.getItem("sudoku_autosave");
         if (!brut) return;
 
         const data = JSON.parse(brut);
