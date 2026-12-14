@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 18";
+const VERSION_APP = "v1.2.0 TEST 18.1";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -49,7 +49,7 @@ let timerEnPause = false;
 
 let statsSolveur = null;
 let grilleBibliotheque = null;
-let chargementBibliotheque = null;
+const chargementBibliotheque = new Map();
 let selectionBibliothequeEnCours = false;
 let statsJeu = null;
 let guessActif = false;
@@ -1617,9 +1617,10 @@ async function genererDepuisBouton(niveau) {
     const boutons = [...document.querySelectorAll('.btn-generation')];
     boutons.forEach(b => b.disabled = true);
     try {
-        if (!chargementBibliotheque) chargementBibliotheque = fetch('Sudoku-Bibliotheque-1500.json').then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque = null; throw e;});
-        const records = await chargementBibliotheque;
-        const choix = records.filter(r => r.classe.toLowerCase() === niveau);
+        if (!chargementBibliotheque.has(niveau)) {
+            chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120test181`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
+        }
+        const choix = (await chargementBibliotheque.get(niveau)).filter(r => r.classe.toLowerCase() === niveau);
         if (!choix.length) throw Error('Niveau absent');
         genererNouvellePartieNiveau(niveau, choix[Math.floor(Math.random()*choix.length)]);
         focusGrille();
