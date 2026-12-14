@@ -42,7 +42,7 @@
       <button class="btn-creation" onclick="scannerGrille()">Scanner grille</button>
     </div>
     <div class="toolbar-row">
-      <span class="toolbar-label label-generation">Générer une grille :</span>
+      <span class="toolbar-label label-generation">Choisir une grille :</span>
       <div style="display:flex;flex-wrap:wrap;gap:4px">
         <button class="btn-generation" onclick="genererDepuisBouton('facile')">Facile</button>
         <button class="btn-generation" onclick="genererDepuisBouton('moyen')">Moyen</button>
@@ -213,7 +213,7 @@
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.1.1 TEST</p>
+        <p><strong>Version :</strong> 1.1.1</p>
 
         <h3>Principe</h3>
         <p>
@@ -300,17 +300,17 @@
   </div>
 
   <script src="sudoku_generator.js"></script>
-  <script src="sudoku_solver.js"></script>
+  <script src="sudoku_solver.js?v=120test18"></script>
   <script src="sudoku_history.js"></script>
   <script src="sudoku_history_import.js"></script>
   <script src="sudoku_history_ui.js"></script>
-  <script src="sudoku.js?v=111test"></script>
+  <script src="sudoku.js?v=120test18"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
 <iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
 </div>
-<script src="sudoku_ocr_integration.js?v=111test"></script>
+<script src="sudoku_ocr_integration.js?v=111prod"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);
