@@ -1190,3 +1190,25 @@ function evaluerDifficulteSudokuJS(grilleDepart) {
         solution: resultat.solution
     };
 }
+
+// Barème TEST 11.9, commun au scanner et au jeu.
+function noterSudokuJS(stats) {
+ const t=stats?.analyse_logique?.techniques;
+ if(!t || !Number.isFinite(stats.guess)) return null;
+ const weights={single:1,hidden_single:2,locked:5,pair:30,hidden_pair:40,naked_triple:50,hidden_triple:60,naked_quad:70,x_wing:70,xy_wing:90,hidden_quad:90,xyz_wing:110,swordfish:120,simple_coloring:120};
+ const g=stats.guess,b=stats.analyse_logique.restantes;
+ const score=(Object.entries(weights).reduce((s,[k,w])=>s+(t[k]||0)*w,0)+200*g)/10;
+ const clamp=x=>Math.max(0,Math.min(1,x));
+ let n;
+ if(g===0){
+  const min=t.hidden_single>5||t.locked?1:0;
+  const advanced=['pair','hidden_pair','naked_triple','hidden_triple','naked_quad','x_wing','xy_wing'].some(k=>t[k]);
+  const high=['hidden_quad','xyz_wing','swordfish','simple_coloring'].some(k=>t[k]);
+  const level=Math.max(min,advanced||high?2:0,score>=60?3:score>=12?2:score>=7?1:0);
+  n=level===0?2.4*clamp(score/7):level===1?2.5+2.4*clamp((score-5)/7):level===2?5+2.4*Math.pow(clamp((score-9)/51),.65):7.4;
+ }else if(g===1){n=6.5+1.4*clamp(b/60);}
+ else {const [lo,hi]=({2:[7.5,8],3:[8.1,8.5],4:[8.6,8.8],5:[8.9,9]}[g]||(g<10?[9.1,9.4]:[9.5,10]));n=lo+(hi-lo)*Math.min(1,(b/60+clamp((score-20*g)/60))/2);}
+ const note=Math.round(n*10)/10;
+ return {note,classe:note>=7.5?'Expert':note>=5?'Difficile':note>=2.5?'Moyen':'Facile',score};
+}
+function texteNoteSudokuJS(info){return info?info.classe+' — '+info.note.toFixed(1).replace('.',',')+'/10':'Non évalué';}

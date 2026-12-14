@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 18.1";
+const VERSION_APP = "v1.2.0 TEST 18.2";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -502,7 +502,7 @@ function chargerPartie(event) {
             }
             afficherNomPartie();
             const infoNiveauCharge = extraireInfosNiveauDepuisNom(nomSauvegarde);
-            definirNiveauPartie(grilleBibliotheque ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
+            definirNiveauPartie(grilleBibliotheque?.id ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
 
             selectedCells.clear();
             caseSel = null;
@@ -553,7 +553,7 @@ function chargerPartie(event) {
 }
 
 function afficherNomPartie() {
-    document.getElementById("nomPartie").textContent = "Partie : " + nomSauvegarde + (grilleBibliotheque ? " — " + grilleBibliotheque.id + " — " + grilleBibliotheque.classe + " — " + grilleBibliotheque.note.toFixed(1).replace(".", ",") + "/10" : "");
+    document.getElementById("nomPartie").textContent = "Partie : " + (grilleBibliotheque ? (grilleBibliotheque.id || nomSauvegarde) + " — " + texteNoteSudokuJS(grilleBibliotheque) : nomSauvegarde);
 }
 
 function construireDonneesSauvegarde() {
@@ -626,7 +626,7 @@ function chargerAutosaveLocale() {
         nomSauvegarde = data.nom ?? "sudoku";
         afficherNomPartie();
         const infoNiveauCharge = extraireInfosNiveauDepuisNom(nomSauvegarde);
-        definirNiveauPartie(grilleBibliotheque ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
+        definirNiveauPartie(grilleBibliotheque?.id ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
 
         selectedCells.clear();
         caseSel = null;
@@ -1148,7 +1148,11 @@ function validerGrilleDepart() {
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
 
-    statsSolveur = null;
+    const analyse = resoudreSudokuJS(grille);
+    statsSolveur = analyse.success ? analyse.stats : null;
+    const note = noterSudokuJS(statsSolveur);
+    grilleBibliotheque = note ? {id:null, classe:note.classe, note:note.note} : null;
+    afficherNomPartie();
     afficherStatsSolveur();
 
     dessinerTout();
@@ -1403,7 +1407,7 @@ function afficherStatsSolveur() {
     }
 
     zone.textContent =
-        "Niveau : " + (statsSolveur.niveau ?? "inconnu") + "\n" +
+        "Niveau : " + texteNoteSudokuJS(grilleBibliotheque || noterSudokuJS(statsSolveur)) + "\n" +
         "\n" +
         "Singles : " + statsSolveur.single + "\n" +
         "Hidden singles : " + statsSolveur.hidden_single + "\n" +
@@ -1452,7 +1456,8 @@ function resoudreGrille() {
 }
 
 function analyserStatsGrille() {
-    const resultat = resoudreSudokuJS(grille);
+    const depart = mode === "jeu" ? grille.map((r,l)=>r.map((v,c)=>grilleFixe[l][c]?v:0)) : grille;
+    const resultat = resoudreSudokuJS(depart);
 
     statsSolveur = resultat.stats;
     afficherStatsSolveur();
