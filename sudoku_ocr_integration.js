@@ -1,6 +1,6 @@
 function scannerGrille(){
  const modal=document.getElementById('ocrModal');
- document.getElementById('ocrFrame').src='sudoku-ocr-test-1.6.html';
+ document.getElementById('ocrFrame').src='sudoku-ocr-test-1.6.html?v=111prod';
  modal.hidden=false;modal.style.display='flex';
 }
 function fermerScanner(){
