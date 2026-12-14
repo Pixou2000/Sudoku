@@ -60,7 +60,7 @@
 
       <button onclick="sauverPartie()">Save</button>
 
-      <button id="btnCandidat" onclick="toggleModeCandidat()">Candidats : OFF</button>
+      <button id="btnCandidat" onclick="toggleVisibiliteCandidats()">Masquer candidats</button>
 
       <button onclick="document.getElementById('fileLoader').click()">
         Load
@@ -167,11 +167,12 @@
         Mode Jeu
       </span>
 
+      <span>Temps de jeu :</span>
       <span id="timer" style="margin-left:12px; font-weight:bold;">
         00:00
       </span>
 
-      <button id="btnTimer" onclick="toggleTimer()">Pause</button>
+      <span>Temps total : <strong id="timerTotal">00:00</strong></span>
     </div>
 
   </div>
@@ -230,7 +231,7 @@
 
         <h3>Mode jeu</h3>
         <ul>
-          <li><strong>Candidats : OFF / ON</strong> : active ou désactive la saisie des candidats.</li>
+          <li><strong>Masquer / Afficher candidats</strong> : masque ou affiche les candidats sans les effacer. Le crayon du clavier change le mode de saisie.</li>
           <li><strong>Cands sélection</strong> : crée les candidats pour les cellules sélectionnées.</li>
           <li><strong>Tous cands</strong> : crée les candidats pour toute la grille.</li>
           <li><strong>Stats grille</strong> : analyse la grille et affiche son niveau et ses statistiques sans modifier la partie.</li>
@@ -281,7 +282,8 @@
                 <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Nom</th>
                 <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Type</th>
                 <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Niveau</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Temps</th>
+                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Temps de jeu</th>
+                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Temps total</th>
                 <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Guess joueur</th>
                 <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">1er guess</th>
                 <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Undo</th>
@@ -301,10 +303,10 @@
 
   <script src="sudoku_generator.js"></script>
   <script src="sudoku_solver.js?v=120test182"></script>
-  <script src="sudoku_history.js"></script>
+  <script src="sudoku_history.js?v=120test20"></script>
   <script src="sudoku_history_import.js"></script>
-  <script src="sudoku_history_ui.js"></script>
-  <script src="sudoku.js?v=120test19"></script>
+  <script src="sudoku_history_ui.js?v=120test20"></script>
+  <script src="sudoku.js?v=120test20"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>

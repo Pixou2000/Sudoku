@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 19";
+const VERSION_APP = "v1.2.0 TEST 20";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -45,7 +45,10 @@ let pressTimer = null;
 let tempsEcoule = 0;
 let timerInterval = null;
 let timerDepart = null;
-let timerEnPause = false;
+let candidatsMasques = false;
+let debutTotal = null;
+let tempsTotal = 0;
+let actifMs = 0;
 
 let statsSolveur = null;
 let grilleBibliotheque = null;
@@ -143,7 +146,7 @@ function dessinerTout() {
     dessinerCandidats();
     dessinerChiffres();
     dessinerSelection();
-    dessinerPause();
+
     dessinerVictoire();
 }
 
@@ -245,6 +248,7 @@ function dessinerChiffres() {
 }
 
 function dessinerCandidats() {
+    if (candidatsMasques) return;
     ctx.font = "14px 'Patrick Hand'";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -394,12 +398,7 @@ function colorerSelection() {
     dessinerTout();
 }
 
-function dessinerPause() {
-    if (!timerEnPause) return;
 
-    ctx.fillStyle = "rgba(200,200,200,0.35)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-}
 
 function dessinerVictoire() {
     if (!partieGagnee) return;
@@ -418,7 +417,7 @@ function dessinerVictoire() {
 // SAVE / LOAD
 // =====================================================
 function sauverPartie() {
-    const timerEtaitActif = (mode === "jeu" && !timerEnPause && timerInterval !== null);
+    const timerEtaitActif = (mode === "jeu" && !partieGagnee && timerDepart !== null);
 
     if (mode === "jeu") {
         arreterTimer();
@@ -481,7 +480,12 @@ function chargerPartie(event) {
             mode = data.mode ?? "preparation";
             modeCandidat = data.modeCandidat ?? false;
 
+            arreterTimer();
             tempsEcoule = data.tempsEcoule ?? 0;
+            actifMs = tempsEcoule * 1000;
+            tempsTotal = data.tempsTotal ?? tempsEcoule;
+            debutTotal = null;
+            candidatsMasques = data.candidatsMasques ?? false;
             couleurCandidat = data.couleurCandidat ?? "grey";
             couleurSelection = data.couleurSelection ?? "rgba(255,200,200,0.5)";
             couleurCellule = data.couleurCellule ?? "#ffcccc";
@@ -494,6 +498,7 @@ function chargerPartie(event) {
             };
             guessActif = false;
             partieGagnee = data.partieGagnee ?? false;
+            debutTotal = mode === "jeu" && !partieGagnee ? (data.debutTotal ?? Date.now() - tempsTotal * 1000) : null;
 
             if (data.nom) {
                 nomSauvegarde = data.nom;
@@ -513,9 +518,6 @@ function chargerPartie(event) {
             longPress = false;
             clearTimeout(pressTimer);
 
-            timerEnPause = false;
-            document.getElementById("btnTimer").textContent = "Pause";
-
             if (mode === "jeu") {
                 document.getElementById("btnValider").style.display = "none";
                 document.getElementById("infoMode").style.display = "inline";
@@ -524,15 +526,12 @@ function chargerPartie(event) {
                 document.getElementById("infoMode").style.display = "none";
             }
 
-            const btn = document.getElementById("btnCandidat");
-            if (btn) {
-                btn.textContent = modeCandidat ? "Candidats : ON" : "Candidats : OFF";
-            }
+            afficherBoutonCandidats();
 
             arreterTimer();
             afficherTimer();
 
-            if (mode === "jeu") {
+            if (mode === "jeu" && !partieGagnee) {
                 demarrerTimer();
             }
 
@@ -557,6 +556,7 @@ function afficherNomPartie() {
 }
 
 function construireDonneesSauvegarde() {
+    actualiserTemps();
     return {
         version: VERSION_SAUVEGARDE,
         grilleBibliotheque: grilleBibliotheque,
@@ -568,6 +568,9 @@ function construireDonneesSauvegarde() {
         mode: mode,
         modeCandidat: modeCandidat,
         tempsEcoule: tempsEcoule,
+        tempsTotal: tempsTotal,
+        debutTotal: debutTotal,
+        candidatsMasques: candidatsMasques,
         couleurCandidat: couleurCandidat,
         couleurSelection: couleurSelection,
         couleurCellule: couleurCellule,
@@ -608,7 +611,12 @@ function chargerAutosaveLocale() {
         mode = data.mode ?? "preparation";
         modeCandidat = data.modeCandidat ?? false;
 
-        tempsEcoule = data.tempsEcoule ?? 0;
+        arreterTimer();
+            tempsEcoule = data.tempsEcoule ?? 0;
+            actifMs = tempsEcoule * 1000;
+            tempsTotal = data.tempsTotal ?? tempsEcoule;
+            debutTotal = null;
+            candidatsMasques = data.candidatsMasques ?? false;
         couleurCandidat = data.couleurCandidat ?? "grey";
         couleurSelection = data.couleurSelection ?? "rgba(255,200,200,0.5)";
         couleurCellule = data.couleurCellule ?? "#ffcccc";
@@ -622,6 +630,7 @@ function chargerAutosaveLocale() {
         guessActif = false;
 
         partieGagnee = data.partieGagnee ?? false;
+            debutTotal = mode === "jeu" && !partieGagnee ? (data.debutTotal ?? Date.now() - tempsTotal * 1000) : null;
 
         nomSauvegarde = data.nom ?? "sudoku";
         afficherNomPartie();
@@ -637,9 +646,6 @@ function chargerAutosaveLocale() {
         longPress = false;
         clearTimeout(pressTimer);
 
-        timerEnPause = false;
-        document.getElementById("btnTimer").textContent = "Pause";
-
         if (mode === "jeu") {
             document.getElementById("btnValider").style.display = "none";
             document.getElementById("infoMode").style.display = "inline";
@@ -648,10 +654,7 @@ function chargerAutosaveLocale() {
             document.getElementById("infoMode").style.display = "none";
         }
 
-        const btn = document.getElementById("btnCandidat");
-        if (btn) {
-            btn.textContent = modeCandidat ? "Candidats : ON" : "Candidats : OFF";
-        }
+        afficherBoutonCandidats();
 
         arreterTimer();
         afficherTimer();
@@ -705,57 +708,53 @@ function formaterTemps(totalSecondes) {
     return mm + ":" + ss;
 }
 
+function actualiserTemps() {
+    const maintenant = Date.now();
+    tempsEcoule = Math.floor((actifMs + (timerDepart === null ? 0 : Math.max(0, maintenant - timerDepart))) / 1000);
+    if (debutTotal !== null) tempsTotal = Math.max(tempsEcoule, Math.floor((maintenant - debutTotal) / 1000));
+}
 function afficherTimer() {
+    actualiserTemps();
     document.getElementById("timer").textContent = formaterTemps(tempsEcoule);
-    afficherStatsJeu();
+    document.getElementById("timerTotal").textContent = formaterTemps(tempsTotal);
 }
-
 function demarrerTimer() {
-    if (timerInterval !== null) return;
-
-    timerDepart = Date.now() - tempsEcoule * 1000;
-
-    timerInterval = setInterval(() => {
-        tempsEcoule = Math.floor((Date.now() - timerDepart) / 1000);
-        afficherTimer();
-    }, 250);
-}
-
-function arreterTimer() {
-    if (timerInterval !== null) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-    }
-
-    if (timerDepart !== null) {
-        tempsEcoule = Math.floor((Date.now() - timerDepart) / 1000);
-        timerDepart = null;
-    }
-
+    if (mode !== "jeu" || partieGagnee) return;
+    if (debutTotal === null) debutTotal = Date.now() - tempsTotal * 1000;
+    if (timerInterval === null) timerInterval = setInterval(afficherTimer, 250);
+    if (!document.hidden && document.hasFocus() && timerDepart === null) timerDepart = Date.now();
     afficherTimer();
 }
-
+function arreterTimer() {
+    if (timerDepart !== null) actifMs += Math.max(0, Date.now() - timerDepart);
+    timerDepart = null;
+    if (timerInterval !== null) clearInterval(timerInterval);
+    timerInterval = null;
+    afficherTimer();
+}
 function reinitialiserTimer() {
     arreterTimer();
-    tempsEcoule = 0;
+    debutTotal = null;
+    actifMs = tempsEcoule = tempsTotal = 0;
     afficherTimer();
 }
-
-function toggleTimer() {
-    if (mode !== "jeu") return;
-
-    const btn = document.getElementById("btnTimer");
-
-    if (timerEnPause) {
-        demarrerTimer();
-        timerEnPause = false;
-        btn.textContent = "Pause";
-    } else {
-        arreterTimer();
-        timerEnPause = true;
-        btn.textContent = "Reprendre";
-    }
-
+function synchroniserTimer() {
+    if (mode !== "jeu" || partieGagnee || debutTotal === null) return;
+    if (document.hidden || !document.hasFocus()) {
+        if (timerDepart !== null) actifMs += Math.max(0, Date.now() - timerDepart);
+        timerDepart = null;
+        afficherTimer();
+    } else demarrerTimer();
+}
+document.addEventListener("visibilitychange", synchroniserTimer);
+window.addEventListener("blur", synchroniserTimer);
+window.addEventListener("focus", synchroniserTimer);
+function afficherBoutonCandidats() {
+    document.getElementById("btnCandidat").textContent = candidatsMasques ? "Afficher candidats" : "Masquer candidats";
+}
+function toggleVisibiliteCandidats() {
+    candidatsMasques = !candidatsMasques;
+    afficherBoutonCandidats();
     dessinerTout();
 }
 
@@ -790,13 +789,9 @@ function nouvelleGrille() {
     tapTimer = null;
     lastTapTime = 0;
     lastTapCell = null;
-
-    timerEnPause = false;
-
-    document.getElementById("btnTimer").textContent = "Pause";
     document.getElementById("btnValider").style.display = "inline";
     document.getElementById("infoMode").style.display = "none";
-    document.getElementById("btnCandidat").textContent = "Candidats : OFF";
+    candidatsMasques = false; afficherBoutonCandidats();
 
     ajusterCanvas();
     dessinerTout();
@@ -892,6 +887,7 @@ function verifierVictoire() {
     if (grilleCompleteEtValide()) {
         partieGagnee = true;
         arreterTimer();
+        debutTotal = null;
         enregistrerPartieTermineeHistorique();
         dessinerTout();
         afficherComparaisonFinPartie();
@@ -1140,11 +1136,8 @@ function validerGrilleDepart() {
     partieGagnee = false;
     reinitialiserTimer();
     demarrerTimer();
-    timerEnPause = false;
     selectedCells.clear();
-
-    document.getElementById("btnTimer").textContent = "Pause";
-    document.getElementById("btnCandidat").textContent = "Candidats : OFF";
+    candidatsMasques = false; afficherBoutonCandidats();
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
 
@@ -1508,13 +1501,9 @@ function genererNouvellePartie(cellsToRemove = 45) {
     tapTimer = null;
     lastTapTime = 0;
     lastTapCell = null;
-
-    timerEnPause = false;
-
-    document.getElementById("btnTimer").textContent = "Pause";
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
-    document.getElementById("btnCandidat").textContent = "Candidats : OFF";
+    candidatsMasques = false; afficherBoutonCandidats();
 
     reinitialiserTimer();
     demarrerTimer();
@@ -1579,13 +1568,9 @@ function genererNouvellePartieNiveau(niveau, entree) {
     tapTimer = null;
     lastTapTime = 0;
     lastTapCell = null;
-
-    timerEnPause = false;
-
-    document.getElementById("btnTimer").textContent = "Pause";
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
-    document.getElementById("btnCandidat").textContent = "Candidats : OFF";
+    candidatsMasques = false; afficherBoutonCandidats();
 
     reinitialiserTimer();
     demarrerTimer();
@@ -1679,10 +1664,7 @@ function undo() {
     selectedCells = new Set(etat.selectedCells ?? []);
     modeCandidat = etat.modeCandidat ?? modeCandidat;
 
-    const btn = document.getElementById("btnCandidat");
-    if (btn) {
-        btn.textContent = modeCandidat ? "Candidats : ON" : "Candidats : OFF";
-    }
+    afficherBoutonCandidats();
 
     verifierGrille();
     dessinerTout();
@@ -1990,7 +1972,7 @@ function afficherStatsJeu() {
         "\n" +
         "Effacements : " + statsJeu.effacements + "\n" +
         "Undo : " + statsJeu.undo + "\n" +
-        "Temps : " + formaterTemps(tempsEcoule);
+        "Temps de jeu : " + formaterTemps(tempsEcoule) + "\nTemps total : " + formaterTemps(tempsTotal);
 }
 
 function enregistrerGuessSiBesoin() {

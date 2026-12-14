@@ -2,7 +2,7 @@
 // HISTORIQUE DES PARTIES
 // =====================================================
 
-const CLE_HISTORIQUE_PARTIES = "sudoku_test110_historique_parties_v1";
+const CLE_HISTORIQUE_PARTIES = "sudoku_historique_parties_v1";
 
 let historiqueParties = [];
 let niveauPartie = null;
@@ -258,6 +258,7 @@ function enregistrerPartieTermineeHistorique() {
         nom: nomSauvegarde ?? "sudoku",
         typeNiveau: typeNiveau,
         niveau: niveau,
+        tempsTotal: typeof tempsTotal === "number" ? tempsTotal : null,
         temps: typeof tempsEcoule === "number" ? tempsEcoule : null,
         nbGuess: (statsJeu && typeof statsJeu.nb_guess === "number")
             ? statsJeu.nb_guess
