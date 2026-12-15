@@ -95,11 +95,11 @@ button {
 }
 
 #clavier .effacer {
-    grid-column: 2 / span 2;
+    grid-column: 2;
 }
 
 #btnCandidatClavier {
-    grid-column: 1 / span 1;
+    grid-column: 3;
     font-size: 24px;
     font-weight: bold;
 }
@@ -207,4 +207,18 @@ button {
  #jeu { flex-direction: column; align-items: center; gap: 8px; }
  #sudokuCanvas { max-width: 100%; height: auto; }
  #clavier { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(4, 44px); }
+}
+
+/* TEST 25 : commandes de jeu regroupées */
+#commandesJeu { display: flex; gap: 8px; align-items: stretch; max-width: 100%; }
+#commandesCandidats { display: grid; grid-template-rows: repeat(4, 58px); gap: 8px; min-width: 0; }
+#commandesCandidats button { padding: 4px 8px; white-space: normal; }
+@media (min-width: 761px) and (max-width: 1100px) {
+ #jeu { flex-direction: column; align-items: center; gap: 8px; }
+}
+@media (max-width: 760px) {
+ #commandesJeu { width: min(100%, 400px); gap: 6px; }
+ #clavier { flex: 1 1 48%; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+ #commandesCandidats { flex: 1 1 52%; grid-template-rows: repeat(4, 44px); gap: 5px; }
+ #commandesCandidats button { font-size: 13px; padding: 2px 4px; }
 }
