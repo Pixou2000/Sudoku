@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 23";
+const VERSION_APP = "v1.2.0 TEST 23.1";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -2037,7 +2037,7 @@ async function chargerCodeGrille() {
     if (saisie === null) return;
     return chargerCodeGrilleDepuisTexte(saisie);
 }
-async function chargerCodeGrilleDepuisTexte(saisie) {
+async function chargerCodeGrilleDepuisTexte(saisie, nomPartage = null) {
     let g;
     try {
         const code = saisie.trim();
@@ -2051,7 +2051,11 @@ async function chargerCodeGrilleDepuisTexte(saisie) {
     window.solutionCourante = null;
     if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); return; }
     grille = g;
-    if (validerGrilleDepart()) definirNiveauPartie("classique", grilleBibliotheque?.classe ?? null);
+    if (validerGrilleDepart()) {
+        definirNiveauPartie("classique", grilleBibliotheque?.classe ?? null);
+        const nom = nettoyerNomPartage(nomPartage);
+        if (nom) { nomSauvegarde = nom; afficherNomPartie(); }
+    }
 }
 
 async function retrouverGrilleBibliotheque(texte) {
@@ -2067,11 +2071,17 @@ async function retrouverGrilleBibliotheque(texte) {
 
 
 // Partage de la grille initiale uniquement.
+function nettoyerNomPartage(nom) {
+    if (typeof nom !== "string") return "";
+    return nom.replace(/[^\p{L}\p{N} ._()–—-]/gu, " ").trim().slice(0, 100).trim();
+}
 function lienGrille() {
     if (mode !== "jeu") throw Error("Validez d’abord la grille initiale.");
     const initiale = grille.flatMap((r,l) => r.map((n,c) => grilleFixe[l][c] ? n : 0));
     const url = new URL("./", location.href);
     url.searchParams.set("grille", SudokuCodec.encode(initiale));
+    const nom = nettoyerNomPartage(nomSauvegarde);
+    if (nom && nom !== "sudoku" && !grilleBibliotheque?.id) url.searchParams.set("nom", nom);
     return url.href;
 }
 async function copierLienGrille() {
@@ -2092,7 +2102,7 @@ async function partagerGrille() {
 window.addEventListener("load", async () => {
     const url = new URL(location.href);
     if (!url.searchParams.has("grille")) return;
-    try { await chargerCodeGrilleDepuisTexte(url.searchParams.get("grille")); }
+    try { await chargerCodeGrilleDepuisTexte(url.searchParams.get("grille"), url.searchParams.get("nom")); }
     catch(e) { alert("Chargement impossible : " + e.message); }
-    finally { url.searchParams.delete("grille"); history.replaceState(history.state, "", url.href); }
+    finally { url.searchParams.delete("grille"); url.searchParams.delete("nom"); history.replaceState(history.state, "", url.href); }
 }, {once:true});
