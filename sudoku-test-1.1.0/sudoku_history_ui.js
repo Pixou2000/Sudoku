@@ -134,6 +134,7 @@ function rafraichirHistoriqueModal() {
         cellules.forEach((val, index) => {
             const td = document.createElement("td");
             td.textContent = val;
+            if (index === 1 && p.codeGrille) td.title = p.codeGrille;
             td.style.padding = "6px";
             td.style.borderBottom = "1px solid #eee";
             td.style.textAlign = [4, 5, 6, 7, 8, 10, 11, 12].includes(index) ? "right" : "left";
@@ -177,6 +178,7 @@ function exporterHistoriqueCSV() {
     lignes.push([
         "date",
         "nom",
+        "codeGrille",
         "type_niveau",
         "niveau",
         "temps_secondes",
@@ -198,6 +200,7 @@ function exporterHistoriqueCSV() {
         lignes.push([
             echapperCSV(p.date || ""),
             echapperCSV(p.nom || ""),
+            echapperCSV(p.codeGrille || ""),
             echapperCSV(p.typeNiveau || ""),
             echapperCSV(p.niveau || ""),
             echapperCSV(typeof p.temps === "number" ? p.temps : ""),

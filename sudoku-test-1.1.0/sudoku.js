@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 21";
+const VERSION_APP = "v1.2.0 TEST 22";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -560,6 +560,7 @@ function construireDonneesSauvegarde() {
     return {
         version: VERSION_SAUVEGARDE,
         grilleBibliotheque: grilleBibliotheque,
+        codeGrille: mode === "jeu" ? codeGrilleHistorique(grille, grilleFixe) : null,
         nom: nomSauvegarde,
         grille: grille,
         grilleCand: grilleCand,
@@ -2031,7 +2032,7 @@ function afficherCodeGrille() {
     } catch (e) { alert("Code indisponible : " + e.message); }
     focusGrille();
 }
-function chargerCodeGrille() {
+async function chargerCodeGrille() {
     const saisie = window.prompt("Collez le code de la grille Sudoku :");
     if (saisie === null) return;
     let g;
@@ -2041,9 +2042,22 @@ function chargerCodeGrille() {
         g = Array.from({length:9}, (_,l) => Array.from(texte.slice(l*9,l*9+9), Number));
         if (compterSolutions(g.map(r => r.slice()), 2) !== 1) throw Error("La grille doit avoir une solution unique.");
     } catch (e) { alert("Code refusé : " + e.message); return; }
+    const entree = await retrouverGrilleBibliotheque(g.flat().join(''));
     if (!confirmerNouvelleGrille()) return;
     nouvelleGrille();
     window.solutionCourante = null;
+    if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); return; }
     grille = g;
-    validerGrilleDepart();
+    if (validerGrilleDepart()) definirNiveauPartie("classique", grilleBibliotheque?.classe ?? null);
+}
+
+async function retrouverGrilleBibliotheque(texte) {
+    for (const niveau of ['facile','moyen','difficile','expert']) {
+        try {
+            if (!chargementBibliotheque.has(niveau)) chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120test181`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
+            const entree = (await chargementBibliotheque.get(niveau)).find(r => r.grid === texte);
+            if (entree) return entree;
+        } catch(e) { console.warn('Bibliothèque indisponible', niveau, e); }
+    }
+    return null;
 }

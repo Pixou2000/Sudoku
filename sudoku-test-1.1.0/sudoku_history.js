@@ -255,6 +255,7 @@ function enregistrerPartieTermineeHistorique() {
     const entree = {
         id: "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
         date: new Date().toISOString(),
+        codeGrille: codeGrilleHistorique(grille, grilleFixe),
         nom: nomSauvegarde ?? "sudoku",
         typeNiveau: typeNiveau,
         niveau: niveau,
@@ -335,4 +336,11 @@ function afficherComparaisonFinPartie() {
     }
 
    alert(texte);
+}
+function codeGrilleHistorique(g, fixe) {
+    try {
+        const initiale = reconstruireGrilleDepartDepuisGrilleFixe(g, fixe);
+        if (!initiale || !initiale.flat().some(Boolean)) return null;
+        return SudokuCodec.encode(initiale.flat());
+    } catch(e) { console.warn('Code historique indisponible', e); return null; }
 }

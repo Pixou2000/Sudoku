@@ -46,6 +46,7 @@ function construireEntreeHistoriqueDepuisSauvegarde(data, nomFichier = "", dateF
         id: "import_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
         date: dateFichier ?? new Date().toISOString(),
         nom: nom,
+        codeGrille: codeGrilleHistorique(data.grille, data.grilleFixe),
         typeNiveau: infoNiveau.typeNiveau,
         niveau: infoNiveau.niveau,
         temps: temps,
@@ -64,7 +65,7 @@ function construireEntreeHistoriqueDepuisSauvegarde(data, nomFichier = "", dateF
 
 function existeDejaDansHistorique(entree) {
     return historiqueParties.some(p =>
-        p.nom === entree.nom &&
+        (p.codeGrille && entree.codeGrille ? p.codeGrille === entree.codeGrille && p.nom === entree.nom : p.nom === entree.nom) &&
         p.temps === entree.temps &&
         p.niveau === entree.niveau &&
         p.typeNiveau === entree.typeNiveau
