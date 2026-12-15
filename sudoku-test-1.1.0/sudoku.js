@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 22";
+const VERSION_APP = "v1.2.0 TEST 23";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -2035,6 +2035,9 @@ function afficherCodeGrille() {
 async function chargerCodeGrille() {
     const saisie = window.prompt("Collez le code de la grille Sudoku :");
     if (saisie === null) return;
+    return chargerCodeGrilleDepuisTexte(saisie);
+}
+async function chargerCodeGrilleDepuisTexte(saisie) {
     let g;
     try {
         const code = saisie.trim();
@@ -2061,3 +2064,35 @@ async function retrouverGrilleBibliotheque(texte) {
     }
     return null;
 }
+
+
+// Partage de la grille initiale uniquement.
+function lienGrille() {
+    if (mode !== "jeu") throw Error("Validez d’abord la grille initiale.");
+    const initiale = grille.flatMap((r,l) => r.map((n,c) => grilleFixe[l][c] ? n : 0));
+    const url = new URL("./", location.href);
+    url.searchParams.set("grille", SudokuCodec.encode(initiale));
+    return url.href;
+}
+async function copierLienGrille() {
+    try {
+        const url = lienGrille();
+        try { await navigator.clipboard.writeText(url); alert("Lien copié."); }
+        catch (_) { window.prompt("Copiez le lien de la grille :", url); }
+    } catch(e) { alert(e.message); }
+}
+async function partagerGrille() {
+    try {
+        const url = lienGrille();
+        if (typeof navigator.share !== "function") { await copierLienGrille(); return; }
+        try { await navigator.share({title:"Sudoku", url}); }
+        catch(e) { if(e.name !== "AbortError") await copierLienGrille(); }
+    } catch(e) { alert(e.message); }
+}
+window.addEventListener("load", async () => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has("grille")) return;
+    try { await chargerCodeGrilleDepuisTexte(url.searchParams.get("grille")); }
+    catch(e) { alert("Chargement impossible : " + e.message); }
+    finally { url.searchParams.delete("grille"); history.replaceState(history.state, "", url.href); }
+}, {once:true});
