@@ -40,6 +40,8 @@
       <button class="btn-creation" onclick="if (confirmerNouvelleGrille()) nouvelleGrille()">Grille vide</button>
 
       <button class="btn-creation" onclick="scannerGrille()">Scanner grille</button>
+      <button class="btn-creation" onclick="chargerCodeGrille()">Charger un code</button>
+      <button onclick="afficherCodeGrille()">Code grille</button>
     </div>
     <div class="toolbar-row">
       <span class="toolbar-label label-generation">Choisir une grille :</span>
@@ -306,7 +308,8 @@
   <script src="sudoku_history.js?v=120test20"></script>
   <script src="sudoku_history_import.js"></script>
   <script src="sudoku_history_ui.js?v=120test20"></script>
-  <script src="sudoku.js?v=120test20"></script>
+  <script src="sudoku-codec-v1.js"></script>
+  <script src="sudoku.js?v=120test21"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>

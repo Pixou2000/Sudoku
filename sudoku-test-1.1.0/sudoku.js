@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 20";
+const VERSION_APP = "v1.2.0 TEST 21";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -2019,4 +2019,31 @@ afficherVersionApp();
 const inputImportHistorique = document.getElementById("importHistorique");
 if (inputImportHistorique) {
     inputImportHistorique.addEventListener("change", importerHistoriqueDepuisFichiers);
+}
+
+// Codec V1.0 : les indices fixes seuls constituent l'identifiant permanent.
+function afficherCodeGrille() {
+    if (mode !== "jeu") { alert("Validez d’abord la grille initiale."); return; }
+    try {
+        const initiale = grille.flatMap((r,l) => r.map((n,c) => grilleFixe[l][c] ? n : 0));
+        const code = SudokuCodec.encode(initiale);
+        window.prompt("Code permanent de la grille — copiez ce code :", code);
+    } catch (e) { alert("Code indisponible : " + e.message); }
+    focusGrille();
+}
+function chargerCodeGrille() {
+    const saisie = window.prompt("Collez le code de la grille Sudoku :");
+    if (saisie === null) return;
+    let g;
+    try {
+        const code = saisie.trim();
+        const texte = SudokuCodec.decode(code);
+        g = Array.from({length:9}, (_,l) => Array.from(texte.slice(l*9,l*9+9), Number));
+        if (compterSolutions(g.map(r => r.slice()), 2) !== 1) throw Error("La grille doit avoir une solution unique.");
+    } catch (e) { alert("Code refusé : " + e.message); return; }
+    if (!confirmerNouvelleGrille()) return;
+    nouvelleGrille();
+    window.solutionCourante = null;
+    grille = g;
+    validerGrilleDepart();
 }
