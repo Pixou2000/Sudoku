@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.3.0 TEST 2.2";
+const VERSION_APP = "v1.3.0 TEST 2.2.1";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -438,6 +438,7 @@ function construireDonneesSauvegarde() {
         mode: mode,
         modeCandidat: modeCandidat,
         tempsEcoule: tempsEcoule,
+        tempsJeuMs: actifMs + (timerDepart === null ? 0 : Math.max(0, Date.now() - timerDepart)),
         tempsTotal: tempsTotal,
         debutTotal: debutTotal,
         candidatsMasques: candidatsMasques,
@@ -483,7 +484,7 @@ function chargerAutosaveLocale(donnees = null) {
 
         arreterTimer();
             tempsEcoule = data.tempsEcoule ?? 0;
-            actifMs = tempsEcoule * 1000;
+            actifMs = Number.isFinite(data.tempsJeuMs) ? data.tempsJeuMs : tempsEcoule * 1000;
             tempsTotal = data.tempsTotal ?? tempsEcoule;
             debutTotal = null;
             candidatsMasques = data.candidatsMasques ?? false;
@@ -1921,14 +1922,14 @@ async function chargerCodeGrilleDepuisTexte(saisie, nomPartage = null) {
     if(doublonCode130(SudokuCodec.encode(g.flat().join(''))))return;
     const entree = await retrouverGrilleBibliotheque(g.flat().join(''));
     if (!confirmerNouvelleGrille()) return;
-    if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); return; }
+    if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); nomSauvegarde=nomTentative130(nomSauvegarde,SudokuCodec.encode(g.flat().join(''))); afficherNomPartie(); planifierSauvegarde130(); return; }
     nouvelleGrille();
     window.solutionCourante = null;
     grille = g;
     if (validerGrilleDepart()) {
         definirNiveauPartie("classique", grilleBibliotheque?.classe ?? null);
         const nom = nettoyerNomPartage(nomPartage);
-        if (nom) { nomSauvegarde = nom; afficherNomPartie(); }
+        nomSauvegarde = nomTentative130(nom || nomSauvegarde,SudokuCodec.encode(g.flat().join(''))); afficherNomPartie(); planifierSauvegarde130();
     }
 }
 
