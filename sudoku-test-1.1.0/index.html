@@ -16,12 +16,34 @@
     #toolbar .label-generation { color: #204f83; }
   
     #contenu130 .saisiePlateau130 {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:0;width:min(100%,360px);margin:8px auto;border:2px solid #333;box-sizing:border-box;}
-    #contenu130 .saisiePlateau130 button {margin:0;padding:0;min-width:0;min-height:0;aspect-ratio:1;border:0;border-right:1px solid #aaa;border-bottom:1px solid #aaa;border-radius:0;background:white;color:#222;font-size:clamp(16px,5vw,25px);}
+    #contenu130 .saisiePlateau130 button {margin:0;padding:0;min-width:0;min-height:0;aspect-ratio:1;border:0;border-right:1px solid #aaa;border-bottom:1px solid #aaa;border-radius:0;background:white;color:#222;font-size:clamp(16px,5vw,25px);display:grid;place-items:center;text-align:center;}
     #contenu130 .saisiePlateau130 button:nth-child(3n):not(:nth-child(9n)){border-right:2px solid #333;}
     #contenu130 .saisiePlateau130 button:nth-child(n+19):nth-child(-n+27),#contenu130 .saisiePlateau130 button:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid #333;}
     #contenu130 .saisiePlateau130 button.selection{background:#dbeafe;}
     #contenu130 .saisieClavier130{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(100%,210px);margin:auto;}
-    #contenu130 .saisieClavier130 button{margin:0;padding:8px;}
+    #contenu130 .saisieClavier130 button{margin:0;padding:8px;text-align:center;display:grid;place-items:center;}
+    .modal-aide-body{text-align:left;}
+    .historique130 {min-width:0;display:grid;gap:12px;}
+    .historique130 h3 {margin:8px 0 0;overflow-wrap:anywhere;}
+    .historiqueFiltres130 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    .historiqueFiltres130 label{display:grid;gap:4px;font-size:13px;font-weight:bold;}
+    .historiqueFiltres130 select{min-width:0;max-width:100%;font-size:16px;min-height:42px;padding:5px;border:1px solid #aaa;border-radius:8px;background:#fff;}
+    .historiqueCompte130{font-size:13px;color:#666;margin:0 0 6px;}
+    .historiqueTable130{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;}
+    .historiqueTable130 th,.historiqueTable130 td{border-bottom:1px solid #ddd;padding:7px 3px;text-align:left;vertical-align:middle;}
+    .historiqueTable130 th:nth-child(1){width:66px;}
+    .historiqueTable130 th:nth-child(3){width:39px;}
+    .historiqueTable130 th:nth-child(4){width:105px;}
+    .historiqueTable130 td:nth-child(1),.historiqueTable130 td:nth-child(3){white-space:nowrap;font-variant-numeric:tabular-nums;}
+    .historiqueTable130 th:nth-child(n+3),.historiqueTable130 td:nth-child(n+3){text-align:right;}
+    .historiqueTable130 tbody tr{cursor:pointer;}
+    #contenu130 .historiqueTable130 button{min-height:44px;width:100%;padding:2px 0;font-size:14px;overflow-wrap:anywhere;background:none;border:0;text-align:left;}
+    .historiqueDetail130{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:8px 0 14px;gap:0;font-size:15px;}
+    .historiqueDetail130 dt,.historiqueDetail130 dd{margin:0;padding:8px 3px;border-bottom:1px solid #e6e6e6;overflow-wrap:anywhere;}
+    .historiqueDetail130 dd{text-align:right;font-variant-numeric:tabular-nums;}
+    .historiqueActions130{display:grid;gap:8px;margin-top:8px;}
+    #contenu130 .historiqueEffacer130{color:#a12727;background:#fff;}
+    @media(max-width:370px){.historiqueTable130{font-size:12px;}.historiqueTable130 th:nth-child(1){width:57px;}.historiqueTable130 th:nth-child(3){width:30px;}.historiqueTable130 th:nth-child(4){width:91px;}#contenu130 .historiqueTable130 button{font-size:13px;}}
     #contenu130 [hidden]{display:none!important;}
   </style>
   <link rel="manifest" href="manifest.json">
@@ -33,7 +55,7 @@
 
   <main id="navigation130">
 <h1>Sudoku</h1><div id="menu130"></div>
-<button id="version130" type="button">V1.3.0 TEST 3.2</button>
+<button id="version130" type="button">V1.3.0 TEST 3.5</button>
 </main>
 <main id="page130" hidden><button onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
 <div id="partie130" hidden>
@@ -111,13 +133,7 @@
         onchange="chargerPartie(event)"
       >
 
-      <input
-        type="file"
-        id="importHistorique"
-        accept=".json"
-        multiple
-        style="display:none"
-      >
+
 
       <span id="nomPartie" style="margin-left:15px; font-weight:bold;">
         Partie : sudoku
@@ -232,6 +248,13 @@
   </div>
 
   </div>
+      <input
+        type="file"
+        id="importHistorique"
+        accept=".json"
+        multiple
+        style="display:none"
+      >
   <!-- Modale Aide -->
   <div id="fenetreAide" class="modal-aide" style="display:none;">
     <div class="modal-aide-contenu">
@@ -241,7 +264,7 @@
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.3.0 TEST 3.2</p>
+        <p><strong>Version :</strong> 1.3.0 TEST 3.5</p>
 
         <h3>Principe</h3>
         <p>
@@ -278,70 +301,26 @@
         <ul>
           <li><strong>Save</strong> : exporte la partie en fichier JSON.</li>
           <li><strong>Load</strong> : recharge une partie sauvegardée.</li>
+          <li><strong>Historique</strong> : retrouve les parties terminées, ouvre leur détail et permet de rejouer les grilles identifiées.</li>
         </ul>
       </div>
     </div>
   </div>
 
-  <!-- Modale Historique -->
-  <div id="fenetreHistorique" class="modal-aide" style="display:none;">
-    <div class="modal-aide-contenu" style="max-width: 900px; width: 92%;">
-      <div class="modal-aide-header">
-        <h2>Historique des parties</h2>
-        <button class="btn-fermer-aide" onclick="fermerHistoriqueModal()">✕</button>
-      </div>
-
-      <div class="modal-aide-body">
-        <div style="margin-bottom:12px;">
-          <label for="filtreHistoriqueNiveau">Filtre niveau :</label>
-          <select id="filtreHistoriqueNiveau" onchange="rafraichirHistoriqueModal()">
-            <option value="">Tous</option>
-          </select>
-        </div>
-
-        <div id="resumeHistorique" style="margin-bottom:12px; font-weight:bold;"></div>
-
-        <div style="max-height: 420px; overflow:auto; border:1px solid #ccc; padding:8px;">
-          <table id="tableHistorique" style="width:100%; border-collapse:collapse;">
-            <thead>
-              <tr>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Date</th>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Nom</th>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Type</th>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Niveau</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Temps de jeu</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Temps total</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Guess joueur</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">1er guess</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Undo</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Effacements</th>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Niveau solveur</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Guess solveur</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Logic loops</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Branches</th>
-               </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script src="sudoku_generator.js"></script>
-  <script src="sudoku_solver.js?v=130test32"></script>
-  <script src="sudoku_history.js?v=130test32"></script>
-  <script src="sudoku_history_import.js?v=130test32"></script>
-  <script src="sudoku_history_ui.js?v=130test32"></script>
+  <script src="sudoku_solver.js?v=130test35"></script>
+  <script src="sudoku_history.js?v=130test35"></script>
+  <script src="sudoku_history_import.js?v=130test35"></script>
+  <script src="sudoku_history_ui.js?v=130test35"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=130test32"></script>
+  <script src="sudoku.js?v=130test35"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
 <iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
 </div>
-<script src="sudoku_ocr_integration.js?v=130test32"></script>
-<script src="navigation130.js?v=32"></script>
+<script src="sudoku_ocr_integration.js?v=130test35"></script>
+<script src="navigation130.js?v=35"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);

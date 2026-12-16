@@ -50,6 +50,10 @@ function construireEntreeHistoriqueDepuisSauvegarde(data, nomFichier = "", dateF
         typeNiveau: infoNiveau.typeNiveau,
         niveau: infoNiveau.niveau,
         temps: temps,
+        tempsTotal: typeof data.tempsTotal === "number" ? data.tempsTotal : null,
+        note: data.grilleBibliotheque?.note ?? analyseSolveur.note ?? null,
+        classe: data.grilleBibliotheque?.classe ?? analyseSolveur.classe ?? null,
+        idBibliotheque: data.grilleBibliotheque?.id ?? null,
         nbGuess: nbGuess,
         premierGuess: premierGuess,
         chiffresPlaces: chiffresPlaces,
@@ -126,6 +130,7 @@ function importerHistoriqueDepuisFichiers(event) {
                     );
 
                     event.target.value = "";
+                    if (typeof actualiserHistorique130 === "function") actualiserHistorique130();
                 }
             }
         };

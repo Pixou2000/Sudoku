@@ -97,13 +97,16 @@ function analyserGrilleDepartPourHistorique(grille, grilleFixe) {
     }
 
     const resultat = resoudreSudokuJS(grilleDepart);
+    const evaluation = resultat?.success ? noterSudokuJS(resultat.stats) : null;
 
     return {
         niveauSolveur: resultat?.stats?.niveau ?? null,
         guessSolveur: resultat?.stats?.guess ?? null,
         logicLoopsSolveur: resultat?.stats?.logic_loops ?? null,
         branchesSolveur: resultat?.stats?.branches_tested ?? null,
-        sourceAnalyseSolveur: "grilleFixe"
+        sourceAnalyseSolveur: "grilleFixe",
+        note: evaluation?.note ?? null,
+        classe: evaluation?.classe ?? null
     };
 }
 
@@ -257,6 +260,9 @@ function enregistrerPartieTermineeHistorique() {
         date: new Date().toISOString(),
         codeGrille: codeGrilleHistorique(grille, grilleFixe),
         nom: nomSauvegarde ?? "sudoku",
+        note: grilleBibliotheque?.note ?? analyseSolveur.note ?? null,
+        classe: grilleBibliotheque?.classe ?? analyseSolveur.classe ?? null,
+        idBibliotheque: grilleBibliotheque?.id ?? null,
         typeNiveau: typeNiveau,
         niveau: niveau,
         tempsTotal: typeof tempsTotal === "number" ? tempsTotal : null,
