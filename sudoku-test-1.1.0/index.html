@@ -24,7 +24,7 @@
 
   <main id="navigation130">
 <h1>Sudoku</h1><div id="menu130"></div>
-<button id="version130" type="button">V1.3.0 TEST 2.1</button>
+<button id="version130" type="button">V1.3.0 TEST 2.2</button>
 </main>
 <main id="page130" hidden><button onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
 <div id="partie130" hidden>
@@ -232,7 +232,7 @@
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.3.0 TEST 2.1</p>
+        <p><strong>Version :</strong> 1.3.0 TEST 2.2</p>
 
         <h3>Principe</h3>
         <p>
@@ -320,19 +320,19 @@
   </div>
 
   <script src="sudoku_generator.js"></script>
-  <script src="sudoku_solver.js?v=130test21"></script>
-  <script src="sudoku_history.js?v=130test21"></script>
-  <script src="sudoku_history_import.js?v=130test21"></script>
-  <script src="sudoku_history_ui.js?v=130test21"></script>
+  <script src="sudoku_solver.js?v=130test22"></script>
+  <script src="sudoku_history.js?v=130test22"></script>
+  <script src="sudoku_history_import.js?v=130test22"></script>
+  <script src="sudoku_history_ui.js?v=130test22"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=130test21"></script>
+  <script src="sudoku.js?v=130test22"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
 <iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
 </div>
-<script src="sudoku_ocr_integration.js?v=130test21"></script>
-<script src="navigation130.js?v=21"></script>
+<script src="sudoku_ocr_integration.js?v=130test22"></script>
+<script src="navigation130.js?v=22"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);

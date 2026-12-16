@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.3.0 TEST 2.1";
+const VERSION_APP = "v1.3.0 TEST 2.2";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -417,147 +417,11 @@ function dessinerVictoire() {
 // =====================================================
 // SAVE / LOAD
 // =====================================================
-function sauverPartie() {
-    const timerEtaitActif = (mode === "jeu" && !partieGagnee && timerDepart !== null);
-
-    if (mode === "jeu") {
-        arreterTimer();
-    }
-
-let nomParDefaut = nomSauvegarde;
-
-// si c’est la première sauvegarde (nom encore "sudoku")
-if (nomSauvegarde === "sudoku") {
-    nomParDefaut = dateFormatSauvegarde();
-}
-
-    let nom = prompt("Nom de la sauvegarde :", nomParDefaut);
-
-        if (!nom) {
-            if (timerEtaitActif) demarrerTimer();
-            return;
-        }
-
-        nomSauvegarde = nom;
-        afficherNomPartie();
-
-    const data = construireDonneesSauvegarde();
-
-    const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = nomSauvegarde + ".json";
-    a.click();
-
-    URL.revokeObjectURL(url);
-
-    if (timerEtaitActif) {
-        demarrerTimer();
-    }
-    planifierSauvegarde130();
-}
-
-function chargerPartie(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-
-    reader.onload = function (e) {
-        try {
-            const data = JSON.parse(e.target.result);
-            if (!valideSauvegarde130(data)) throw Error("Grille invalide");
-            nouvelleIdentite130();
-
-            grille = data.grille ?? Array.from({ length: 9 }, () => Array(9).fill(0));
-            grilleCand = data.grilleCand ?? Array.from({ length: 9 }, () =>
-                Array.from({ length: 9 }, () => [])
-            );
-            grilleFixe = data.grilleFixe ?? Array.from({ length: 9 }, () => Array(9).fill(false));
-            grilleCouleur = data.grilleCouleur ?? Array.from({ length: 9 }, () =>
-            Array.from({ length: 9 }, () => [])
-            );
-
-            mode = data.mode ?? "preparation";
-            modeCandidat = data.modeCandidat ?? false;
-
-            arreterTimer();
-            tempsEcoule = data.tempsEcoule ?? 0;
-            actifMs = tempsEcoule * 1000;
-            tempsTotal = data.tempsTotal ?? tempsEcoule;
-            debutTotal = null;
-            candidatsMasques = data.candidatsMasques ?? false;
-            couleurCandidat = data.couleurCandidat ?? "grey";
-            couleurSelection = data.couleurSelection ?? "rgba(255,200,200,0.5)";
-            couleurCellule = data.couleurCellule ?? "#ffcccc";
-
-            grilleBibliotheque = data.grilleBibliotheque ?? null;
-            statsSolveur = data.statsSolveur ?? null;
-            statsJeu = {
-                ...creerStatsJeuParDefaut(),
-                ...(data.statsJeu ?? {})
-            };
-            guessActif = false;
-            partieGagnee = data.partieGagnee ?? false;
-            debutTotal = mode === "jeu" && !partieGagnee ? (data.debutTotal ?? Date.now() - tempsTotal * 1000) : null;
-
-            if (data.nom) {
-                nomSauvegarde = data.nom;
-            } else {
-                nomSauvegarde = "sudoku";
-            }
-            afficherNomPartie();
-            const infoNiveauCharge = extraireInfosNiveauDepuisNom(nomSauvegarde);
-            definirNiveauPartie(grilleBibliotheque?.id ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
-
-            selectedCells.clear();
-            caseSel = null;
-            pileUndo = [];
-            drag = false;
-            pointerStartCell = null;
-            dragSelection = false;
-            longPress = false;
-            clearTimeout(pressTimer);
-
-            if (mode === "jeu") {
-                document.getElementById("btnValider").style.display = "none";
-                document.getElementById("infoMode").style.display = "inline";
-            } else {
-                document.getElementById("btnValider").style.display = "inline";
-                document.getElementById("infoMode").style.display = "none";
-            }
-
-            afficherBoutonCandidats();
-
-            arreterTimer();
-            afficherTimer();
-
-            if (mode === "jeu" && !partieGagnee) {
-                demarrerTimer();
-            }
-
-            verifierGrille();
-            mettreAJourClavier();
-            afficherStatsSolveur();
-            afficherStatsJeu();
-            dessinerTout();
-            jouer130();
-        } catch (err) {
-            alert("Fichier de sauvegarde invalide");
-            console.error(err);
-        } finally {
-            event.target.value = "";
-        }
-    };
-
-    reader.readAsText(file);
-}
+function sauverPartie(){const data=construireDonneesSauvegarde();data.pileUndo=pileUndo;data.partieId=actif130;data.savedAt=Date.now();exporter130(data);}
+function chargerPartie(event){const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{importer130(JSON.parse(reader.result));}catch(e){alert('Fichier de sauvegarde invalide : '+e.message);}finally{event.target.value='';}};reader.readAsText(file);}
 
 function afficherNomPartie() {
-    document.getElementById("nomPartie").textContent = "Partie : " + (grilleBibliotheque ? (grilleBibliotheque.id || nomSauvegarde) + " — " + texteNoteSudokuJS(grilleBibliotheque) : nomSauvegarde);
+    document.getElementById("nomPartie").textContent = "Partie : " + (grilleBibliotheque ? nomSauvegarde + " — " + texteNoteSudokuJS(grilleBibliotheque) : nomSauvegarde);
 }
 
 function construireDonneesSauvegarde() {
@@ -2054,6 +1918,7 @@ async function chargerCodeGrilleDepuisTexte(saisie, nomPartage = null) {
         g = Array.from({length:9}, (_,l) => Array.from(texte.slice(l*9,l*9+9), Number));
         if (compterSolutions(g.map(r => r.slice()), 2) !== 1) throw Error("La grille doit avoir une solution unique.");
     } catch (e) { alert("Code refusé : " + e.message); return; }
+    if(doublonCode130(SudokuCodec.encode(g.flat().join(''))))return;
     const entree = await retrouverGrilleBibliotheque(g.flat().join(''));
     if (!confirmerNouvelleGrille()) return;
     if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); return; }
