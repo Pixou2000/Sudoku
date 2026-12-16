@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.1.1";
+const VERSION_APP = "v1.2.0";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -45,9 +45,15 @@ let pressTimer = null;
 let tempsEcoule = 0;
 let timerInterval = null;
 let timerDepart = null;
-let timerEnPause = false;
+let candidatsMasques = false;
+let debutTotal = null;
+let tempsTotal = 0;
+let actifMs = 0;
 
 let statsSolveur = null;
+let grilleBibliotheque = null;
+const chargementBibliotheque = new Map();
+let selectionBibliothequeEnCours = false;
 let statsJeu = null;
 let guessActif = false;
 
@@ -140,7 +146,7 @@ function dessinerTout() {
     dessinerCandidats();
     dessinerChiffres();
     dessinerSelection();
-    dessinerPause();
+
     dessinerVictoire();
 }
 
@@ -242,6 +248,7 @@ function dessinerChiffres() {
 }
 
 function dessinerCandidats() {
+    if (candidatsMasques) return;
     ctx.font = "14px 'Patrick Hand'";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -391,12 +398,7 @@ function colorerSelection() {
     dessinerTout();
 }
 
-function dessinerPause() {
-    if (!timerEnPause) return;
 
-    ctx.fillStyle = "rgba(200,200,200,0.35)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-}
 
 function dessinerVictoire() {
     if (!partieGagnee) return;
@@ -415,7 +417,7 @@ function dessinerVictoire() {
 // SAVE / LOAD
 // =====================================================
 function sauverPartie() {
-    const timerEtaitActif = (mode === "jeu" && !timerEnPause && timerInterval !== null);
+    const timerEtaitActif = (mode === "jeu" && !partieGagnee && timerDepart !== null);
 
     if (mode === "jeu") {
         arreterTimer();
@@ -478,11 +480,17 @@ function chargerPartie(event) {
             mode = data.mode ?? "preparation";
             modeCandidat = data.modeCandidat ?? false;
 
+            arreterTimer();
             tempsEcoule = data.tempsEcoule ?? 0;
+            actifMs = tempsEcoule * 1000;
+            tempsTotal = data.tempsTotal ?? tempsEcoule;
+            debutTotal = null;
+            candidatsMasques = data.candidatsMasques ?? false;
             couleurCandidat = data.couleurCandidat ?? "grey";
             couleurSelection = data.couleurSelection ?? "rgba(255,200,200,0.5)";
             couleurCellule = data.couleurCellule ?? "#ffcccc";
 
+            grilleBibliotheque = data.grilleBibliotheque ?? null;
             statsSolveur = data.statsSolveur ?? null;
             statsJeu = {
                 ...creerStatsJeuParDefaut(),
@@ -490,6 +498,7 @@ function chargerPartie(event) {
             };
             guessActif = false;
             partieGagnee = data.partieGagnee ?? false;
+            debutTotal = mode === "jeu" && !partieGagnee ? (data.debutTotal ?? Date.now() - tempsTotal * 1000) : null;
 
             if (data.nom) {
                 nomSauvegarde = data.nom;
@@ -498,7 +507,7 @@ function chargerPartie(event) {
             }
             afficherNomPartie();
             const infoNiveauCharge = extraireInfosNiveauDepuisNom(nomSauvegarde);
-            definirNiveauPartie(infoNiveauCharge.typeNiveau, infoNiveauCharge.niveau);
+            definirNiveauPartie(grilleBibliotheque?.id ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
 
             selectedCells.clear();
             caseSel = null;
@@ -509,9 +518,6 @@ function chargerPartie(event) {
             longPress = false;
             clearTimeout(pressTimer);
 
-            timerEnPause = false;
-            document.getElementById("btnTimer").textContent = "Pause";
-
             if (mode === "jeu") {
                 document.getElementById("btnValider").style.display = "none";
                 document.getElementById("infoMode").style.display = "inline";
@@ -520,15 +526,12 @@ function chargerPartie(event) {
                 document.getElementById("infoMode").style.display = "none";
             }
 
-            const btn = document.getElementById("btnCandidat");
-            if (btn) {
-                btn.textContent = modeCandidat ? "Candidats : ON" : "Candidats : OFF";
-            }
+            afficherBoutonCandidats();
 
             arreterTimer();
             afficherTimer();
 
-            if (mode === "jeu") {
+            if (mode === "jeu" && !partieGagnee) {
                 demarrerTimer();
             }
 
@@ -549,12 +552,15 @@ function chargerPartie(event) {
 }
 
 function afficherNomPartie() {
-    document.getElementById("nomPartie").textContent = "Partie : " + nomSauvegarde;
+    document.getElementById("nomPartie").textContent = "Partie : " + (grilleBibliotheque ? (grilleBibliotheque.id || nomSauvegarde) + " — " + texteNoteSudokuJS(grilleBibliotheque) : nomSauvegarde);
 }
 
 function construireDonneesSauvegarde() {
+    actualiserTemps();
     return {
         version: VERSION_SAUVEGARDE,
+        grilleBibliotheque: grilleBibliotheque,
+        codeGrille: mode === "jeu" ? codeGrilleHistorique(grille, grilleFixe) : null,
         nom: nomSauvegarde,
         grille: grille,
         grilleCand: grilleCand,
@@ -563,6 +569,9 @@ function construireDonneesSauvegarde() {
         mode: mode,
         modeCandidat: modeCandidat,
         tempsEcoule: tempsEcoule,
+        tempsTotal: tempsTotal,
+        debutTotal: debutTotal,
+        candidatsMasques: candidatsMasques,
         couleurCandidat: couleurCandidat,
         couleurSelection: couleurSelection,
         couleurCellule: couleurCellule,
@@ -603,12 +612,18 @@ function chargerAutosaveLocale() {
         mode = data.mode ?? "preparation";
         modeCandidat = data.modeCandidat ?? false;
 
-        tempsEcoule = data.tempsEcoule ?? 0;
+        arreterTimer();
+            tempsEcoule = data.tempsEcoule ?? 0;
+            actifMs = tempsEcoule * 1000;
+            tempsTotal = data.tempsTotal ?? tempsEcoule;
+            debutTotal = null;
+            candidatsMasques = data.candidatsMasques ?? false;
         couleurCandidat = data.couleurCandidat ?? "grey";
         couleurSelection = data.couleurSelection ?? "rgba(255,200,200,0.5)";
         couleurCellule = data.couleurCellule ?? "#ffcccc";
 
-        statsSolveur = data.statsSolveur ?? null;
+        grilleBibliotheque = data.grilleBibliotheque ?? null;
+            statsSolveur = data.statsSolveur ?? null;
         statsJeu = {
             ...creerStatsJeuParDefaut(),
             ...(data.statsJeu ?? {})
@@ -616,11 +631,12 @@ function chargerAutosaveLocale() {
         guessActif = false;
 
         partieGagnee = data.partieGagnee ?? false;
+            debutTotal = mode === "jeu" && !partieGagnee ? (data.debutTotal ?? Date.now() - tempsTotal * 1000) : null;
 
         nomSauvegarde = data.nom ?? "sudoku";
         afficherNomPartie();
         const infoNiveauCharge = extraireInfosNiveauDepuisNom(nomSauvegarde);
-        definirNiveauPartie(infoNiveauCharge.typeNiveau, infoNiveauCharge.niveau);
+        definirNiveauPartie(grilleBibliotheque?.id ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
 
         selectedCells.clear();
         caseSel = null;
@@ -631,9 +647,6 @@ function chargerAutosaveLocale() {
         longPress = false;
         clearTimeout(pressTimer);
 
-        timerEnPause = false;
-        document.getElementById("btnTimer").textContent = "Pause";
-
         if (mode === "jeu") {
             document.getElementById("btnValider").style.display = "none";
             document.getElementById("infoMode").style.display = "inline";
@@ -642,10 +655,7 @@ function chargerAutosaveLocale() {
             document.getElementById("infoMode").style.display = "none";
         }
 
-        const btn = document.getElementById("btnCandidat");
-        if (btn) {
-            btn.textContent = modeCandidat ? "Candidats : ON" : "Candidats : OFF";
-        }
+        afficherBoutonCandidats();
 
         arreterTimer();
         afficherTimer();
@@ -699,57 +709,53 @@ function formaterTemps(totalSecondes) {
     return mm + ":" + ss;
 }
 
+function actualiserTemps() {
+    const maintenant = Date.now();
+    tempsEcoule = Math.floor((actifMs + (timerDepart === null ? 0 : Math.max(0, maintenant - timerDepart))) / 1000);
+    if (debutTotal !== null) tempsTotal = Math.max(tempsEcoule, Math.floor((maintenant - debutTotal) / 1000));
+}
 function afficherTimer() {
+    actualiserTemps();
     document.getElementById("timer").textContent = formaterTemps(tempsEcoule);
-    afficherStatsJeu();
+    document.getElementById("timerTotal").textContent = formaterTemps(tempsTotal);
 }
-
 function demarrerTimer() {
-    if (timerInterval !== null) return;
-
-    timerDepart = Date.now() - tempsEcoule * 1000;
-
-    timerInterval = setInterval(() => {
-        tempsEcoule = Math.floor((Date.now() - timerDepart) / 1000);
-        afficherTimer();
-    }, 250);
-}
-
-function arreterTimer() {
-    if (timerInterval !== null) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-    }
-
-    if (timerDepart !== null) {
-        tempsEcoule = Math.floor((Date.now() - timerDepart) / 1000);
-        timerDepart = null;
-    }
-
+    if (mode !== "jeu" || partieGagnee) return;
+    if (debutTotal === null) debutTotal = Date.now() - tempsTotal * 1000;
+    if (timerInterval === null) timerInterval = setInterval(afficherTimer, 250);
+    if (!document.hidden && document.hasFocus() && timerDepart === null) timerDepart = Date.now();
     afficherTimer();
 }
-
+function arreterTimer() {
+    if (timerDepart !== null) actifMs += Math.max(0, Date.now() - timerDepart);
+    timerDepart = null;
+    if (timerInterval !== null) clearInterval(timerInterval);
+    timerInterval = null;
+    afficherTimer();
+}
 function reinitialiserTimer() {
     arreterTimer();
-    tempsEcoule = 0;
+    debutTotal = null;
+    actifMs = tempsEcoule = tempsTotal = 0;
     afficherTimer();
 }
-
-function toggleTimer() {
-    if (mode !== "jeu") return;
-
-    const btn = document.getElementById("btnTimer");
-
-    if (timerEnPause) {
-        demarrerTimer();
-        timerEnPause = false;
-        btn.textContent = "Pause";
-    } else {
-        arreterTimer();
-        timerEnPause = true;
-        btn.textContent = "Reprendre";
-    }
-
+function synchroniserTimer() {
+    if (mode !== "jeu" || partieGagnee || debutTotal === null) return;
+    if (document.hidden || !document.hasFocus()) {
+        if (timerDepart !== null) actifMs += Math.max(0, Date.now() - timerDepart);
+        timerDepart = null;
+        afficherTimer();
+    } else demarrerTimer();
+}
+document.addEventListener("visibilitychange", synchroniserTimer);
+window.addEventListener("blur", synchroniserTimer);
+window.addEventListener("focus", synchroniserTimer);
+function afficherBoutonCandidats() {
+    document.getElementById("btnCandidat").textContent = candidatsMasques ? "Afficher candidats" : "Masquer candidats";
+}
+function toggleVisibiliteCandidats() {
+    candidatsMasques = !candidatsMasques;
+    afficherBoutonCandidats();
     dessinerTout();
 }
 
@@ -757,6 +763,7 @@ function toggleTimer() {
 // LOGIQUE SUDOKU
 // =====================================================
 function nouvelleGrille() {
+    grilleBibliotheque = null;
     for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
             grille[l][c] = 0;
@@ -783,13 +790,9 @@ function nouvelleGrille() {
     tapTimer = null;
     lastTapTime = 0;
     lastTapCell = null;
-
-    timerEnPause = false;
-
-    document.getElementById("btnTimer").textContent = "Pause";
     document.getElementById("btnValider").style.display = "inline";
     document.getElementById("infoMode").style.display = "none";
-    document.getElementById("btnCandidat").textContent = "Candidats : OFF";
+    candidatsMasques = false; afficherBoutonCandidats();
 
     ajusterCanvas();
     dessinerTout();
@@ -885,6 +888,7 @@ function verifierVictoire() {
     if (grilleCompleteEtValide()) {
         partieGagnee = true;
         arreterTimer();
+        debutTotal = null;
         enregistrerPartieTermineeHistorique();
         dessinerTout();
         afficherComparaisonFinPartie();
@@ -1133,15 +1137,16 @@ function validerGrilleDepart() {
     partieGagnee = false;
     reinitialiserTimer();
     demarrerTimer();
-    timerEnPause = false;
     selectedCells.clear();
-
-    document.getElementById("btnTimer").textContent = "Pause";
-    document.getElementById("btnCandidat").textContent = "Candidats : OFF";
+    candidatsMasques = false; afficherBoutonCandidats();
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
 
-    statsSolveur = null;
+    const analyse = resoudreSudokuJS(grille);
+    statsSolveur = analyse.success ? analyse.stats : null;
+    const note = noterSudokuJS(statsSolveur);
+    grilleBibliotheque = note ? {id:null, classe:note.classe, note:note.note} : null;
+    afficherNomPartie();
     afficherStatsSolveur();
 
     dessinerTout();
@@ -1396,18 +1401,27 @@ function afficherStatsSolveur() {
     }
 
     zone.textContent =
-        "Niveau : " + (statsSolveur.niveau ?? "inconnu") + "\n" +
+        "Niveau : " + texteNoteSudokuJS(grilleBibliotheque || noterSudokuJS(statsSolveur)) + "\n" +
         "\n" +
         "Singles : " + statsSolveur.single + "\n" +
         "Hidden singles : " + statsSolveur.hidden_single + "\n" +
         "Locked candidates : " + statsSolveur.locked + "\n" +
         "Naked pairs : " + statsSolveur.pair + "\n" +
         "Hidden pairs : " + statsSolveur.hidden_pair + "\n" +
+        "X-Wing : " + (statsSolveur.x_wing ?? "—") + "\n" +
+        "XY-Wing : " + (statsSolveur.xy_wing ?? "—") + "\n" +
+        "Swordfish : " + (statsSolveur.swordfish ?? "—") + "\n" +
+        "XYZ-Wing : " + (statsSolveur.xyz_wing ?? "—") + "\n" +
+        "Simple Coloring : " + (statsSolveur.simple_coloring ?? "—") + "\n" +
+        "Naked triples : " + (statsSolveur.naked_triple ?? "—") + "\n" +
+        "Hidden triples : " + (statsSolveur.hidden_triple ?? "—") + "\n" +
+        "Naked quads : " + (statsSolveur.naked_quad ?? "—") + "\n" +
+        "Hidden quads : " + (statsSolveur.hidden_quad ?? "—") + "\n" +
         "Backtrack calls : " + statsSolveur.backtrack_calls + "\n" +
         "Branches testées : " + statsSolveur.branches_tested + "\n" +
         "Guesses : " + statsSolveur.guess + "\n" +
         "Logic loops : " + statsSolveur.logic_loops + "\n" +
-        "Total : " + statsSolveur.iterations_total;
+        "Total : " + statsSolveur.iterations_total + texteAnalyseLogiqueJS(statsSolveur);
 }
 
 function resoudreGrille() {
@@ -1436,7 +1450,8 @@ function resoudreGrille() {
 }
 
 function analyserStatsGrille() {
-    const resultat = resoudreSudokuJS(grille);
+    const depart = mode === "jeu" ? grille.map((r,l)=>r.map((v,c)=>grilleFixe[l][c]?v:0)) : grille;
+    const resultat = resoudreSudokuJS(depart);
 
     statsSolveur = resultat.stats;
     afficherStatsSolveur();
@@ -1451,6 +1466,7 @@ function analyserStatsGrille() {
 // =====================================================
 
 function genererNouvellePartie(cellsToRemove = 45) {
+    grilleBibliotheque = null;
     const resultat = generateSudoku(cellsToRemove);
 
     if (!resultat) {
@@ -1486,13 +1502,9 @@ function genererNouvellePartie(cellsToRemove = 45) {
     tapTimer = null;
     lastTapTime = 0;
     lastTapCell = null;
-
-    timerEnPause = false;
-
-    document.getElementById("btnTimer").textContent = "Pause";
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
-    document.getElementById("btnCandidat").textContent = "Candidats : OFF";
+    candidatsMasques = false; afficherBoutonCandidats();
 
     reinitialiserTimer();
     demarrerTimer();
@@ -1519,14 +1531,16 @@ function genererNouvellePartie(cellsToRemove = 45) {
     focusGrille();
 }
 
-function genererNouvellePartieNiveau(niveau) {
-    const resultat = generateSudokuByLevel(niveau);
+function genererNouvellePartieNiveau(niveau, entree) {
+    const matrice = texte => Array.from({length:9}, (_,i) => Array.from(texte.slice(i*9,i*9+9), Number));
+    const resultat = entree ? {puzzle:matrice(entree.grid), solution:matrice(entree.solution)} : null;
 
     if (!resultat) {
-        alert("Impossible de générer ce niveau");
+        alert("Grille de bibliothèque indisponible");
         return;
     }
 
+    grilleBibliotheque = entree ? {id:entree.id, classe:entree.classe, note:entree.note} : null;
     const { puzzle, solution } = resultat;
 
     for (let l = 0; l < 9; l++) {
@@ -1555,13 +1569,9 @@ function genererNouvellePartieNiveau(niveau) {
     tapTimer = null;
     lastTapTime = 0;
     lastTapCell = null;
-
-    timerEnPause = false;
-
-    document.getElementById("btnTimer").textContent = "Pause";
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
-    document.getElementById("btnCandidat").textContent = "Candidats : OFF";
+    candidatsMasques = false; afficherBoutonCandidats();
 
     reinitialiserTimer();
     demarrerTimer();
@@ -1571,7 +1581,7 @@ function genererNouvellePartieNiveau(niveau) {
         niveau ? niveau.charAt(0).toUpperCase() + niveau.slice(1) : null
     );
 
-    statsSolveur = null;
+    statsSolveur = entree ? entree.stats : null;
     afficherStatsSolveur();
 
     window.solutionCourante = solution;
@@ -1581,7 +1591,7 @@ function genererNouvellePartieNiveau(niveau) {
     afficherStatsJeu();
     dessinerTout();
 
-    nomSauvegarde = "sudoku";
+    nomSauvegarde = entree ? entree.id + "-" + entree.classe : "sudoku";
     afficherNomPartie();
     focusGrille();
 }
@@ -1591,11 +1601,41 @@ function confirmerNouvelleGrille() {
         confirm("Remplacer la grille actuelle ? Sauvegardez-la avant si nécessaire.");
 }
 
-function genererDepuisBouton(niveau) {
-    if (!["facile", "moyen", "difficile", "expert"].includes(niveau)) return;
+function choisirGrilleCycle(niveau, choix, stockage = localStorage, hasard = Math.random) {
+    if (!choix.length) throw Error('Niveau absent');
+    const cle = 'sudoku_cycle_bibliotheque_v1_' + niveau;
+    const brut = stockage.getItem(cle);
+    const ids = brut === null ? [] : JSON.parse(brut);
+    if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string')) throw Error('Cycle invalide');
+    const presents = new Set(choix.map(r => r.id));
+    let vus = new Set(ids.filter(id => presents.has(id)));
+    let disponibles = choix.filter(r => !vus.has(r.id));
+    if (!disponibles.length) {
+        vus = new Set();
+        disponibles = choix;
+    }
+    const entree = disponibles[Math.floor(hasard() * disponibles.length)];
+    vus.add(entree.id);
+    stockage.setItem(cle, JSON.stringify([...vus]));
+    return entree;
+}
+
+async function genererDepuisBouton(niveau) {
+    if (!['facile','moyen','difficile','expert'].includes(niveau) || selectionBibliothequeEnCours) return;
     if (!confirmerNouvelleGrille()) return;
-    genererNouvellePartieNiveau(niveau);
-    focusGrille();
+    selectionBibliothequeEnCours = true;
+    const boutons = [...document.querySelectorAll('.btn-generation')];
+    boutons.forEach(b => b.disabled = true);
+    try {
+        if (!chargementBibliotheque.has(niveau)) {
+            chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120prod`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
+        }
+        const choix = (await chargementBibliotheque.get(niveau)).filter(r => r.classe.toLowerCase() === niveau);
+        if (!choix.length) throw Error('Niveau absent');
+        genererNouvellePartieNiveau(niveau, choisirGrilleCycle(niveau, choix));
+        focusGrille();
+    } catch(e) { console.error(e); alert('Bibliothèque indisponible. Réessayez.'); }
+    finally { selectionBibliothequeEnCours = false; boutons.forEach(b => b.disabled = false); }
 }
 // =====================================================
 // UNDO
@@ -1625,10 +1665,7 @@ function undo() {
     selectedCells = new Set(etat.selectedCells ?? []);
     modeCandidat = etat.modeCandidat ?? modeCandidat;
 
-    const btn = document.getElementById("btnCandidat");
-    if (btn) {
-        btn.textContent = modeCandidat ? "Candidats : ON" : "Candidats : OFF";
-    }
+    afficherBoutonCandidats();
 
     verifierGrille();
     dessinerTout();
@@ -1936,7 +1973,7 @@ function afficherStatsJeu() {
         "\n" +
         "Effacements : " + statsJeu.effacements + "\n" +
         "Undo : " + statsJeu.undo + "\n" +
-        "Temps : " + formaterTemps(tempsEcoule);
+        "Temps de jeu : " + formaterTemps(tempsEcoule) + "\nTemps total : " + formaterTemps(tempsTotal);
 }
 
 function enregistrerGuessSiBesoin() {
@@ -1984,3 +2021,88 @@ const inputImportHistorique = document.getElementById("importHistorique");
 if (inputImportHistorique) {
     inputImportHistorique.addEventListener("change", importerHistoriqueDepuisFichiers);
 }
+
+// Codec V1.0 : les indices fixes seuls constituent l'identifiant permanent.
+function afficherCodeGrille() {
+    if (mode !== "jeu") { alert("Validez d’abord la grille initiale."); return; }
+    try {
+        const initiale = grille.flatMap((r,l) => r.map((n,c) => grilleFixe[l][c] ? n : 0));
+        const code = SudokuCodec.encode(initiale);
+        window.prompt("Code permanent de la grille — copiez ce code :", code);
+    } catch (e) { alert("Code indisponible : " + e.message); }
+    focusGrille();
+}
+async function chargerCodeGrille() {
+    const saisie = window.prompt("Collez le code de la grille Sudoku :");
+    if (saisie === null) return;
+    return chargerCodeGrilleDepuisTexte(saisie);
+}
+async function chargerCodeGrilleDepuisTexte(saisie, nomPartage = null) {
+    let g;
+    try {
+        const code = saisie.trim();
+        const texte = SudokuCodec.decode(code);
+        g = Array.from({length:9}, (_,l) => Array.from(texte.slice(l*9,l*9+9), Number));
+        if (compterSolutions(g.map(r => r.slice()), 2) !== 1) throw Error("La grille doit avoir une solution unique.");
+    } catch (e) { alert("Code refusé : " + e.message); return; }
+    const entree = await retrouverGrilleBibliotheque(g.flat().join(''));
+    if (!confirmerNouvelleGrille()) return;
+    nouvelleGrille();
+    window.solutionCourante = null;
+    if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); return; }
+    grille = g;
+    if (validerGrilleDepart()) {
+        definirNiveauPartie("classique", grilleBibliotheque?.classe ?? null);
+        const nom = nettoyerNomPartage(nomPartage);
+        if (nom) { nomSauvegarde = nom; afficherNomPartie(); }
+    }
+}
+
+async function retrouverGrilleBibliotheque(texte) {
+    for (const niveau of ['facile','moyen','difficile','expert']) {
+        try {
+            if (!chargementBibliotheque.has(niveau)) chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120prod`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
+            const entree = (await chargementBibliotheque.get(niveau)).find(r => r.grid === texte);
+            if (entree) return entree;
+        } catch(e) { console.warn('Bibliothèque indisponible', niveau, e); }
+    }
+    return null;
+}
+
+
+// Partage de la grille initiale uniquement.
+function nettoyerNomPartage(nom) {
+    if (typeof nom !== "string") return "";
+    return nom.replace(/[^\p{L}\p{N} ._()–—-]/gu, " ").trim().slice(0, 100).trim();
+}
+function lienGrille() {
+    if (mode !== "jeu") throw Error("Validez d’abord la grille initiale.");
+    const initiale = grille.flatMap((r,l) => r.map((n,c) => grilleFixe[l][c] ? n : 0));
+    const url = new URL("./", location.href);
+    url.searchParams.set("grille", SudokuCodec.encode(initiale));
+    const nom = nettoyerNomPartage(nomSauvegarde);
+    if (nom && nom !== "sudoku" && !grilleBibliotheque?.id) url.searchParams.set("nom", nom);
+    return url.href;
+}
+async function copierLienGrille() {
+    try {
+        const url = lienGrille();
+        try { await navigator.clipboard.writeText(url); alert("Lien copié."); }
+        catch (_) { window.prompt("Copiez le lien de la grille :", url); }
+    } catch(e) { alert(e.message); }
+}
+async function partagerGrille() {
+    try {
+        const url = lienGrille();
+        if (typeof navigator.share !== "function") { await copierLienGrille(); return; }
+        try { await navigator.share({title:"Sudoku", url}); }
+        catch(e) { if(e.name !== "AbortError") await copierLienGrille(); }
+    } catch(e) { alert(e.message); }
+}
+window.addEventListener("load", async () => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has("grille")) return;
+    try { await chargerCodeGrilleDepuisTexte(url.searchParams.get("grille"), url.searchParams.get("nom")); }
+    catch(e) { alert("Chargement impossible : " + e.message); }
+    finally { url.searchParams.delete("grille"); url.searchParams.delete("nom"); history.replaceState(history.state, "", url.href); }
+}, {once:true});
