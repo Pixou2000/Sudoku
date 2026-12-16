@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.2.0 TEST 25.2";
+const VERSION_APP = "v1.3.0 TEST 1";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -740,6 +740,7 @@ function reinitialiserTimer() {
     afficherTimer();
 }
 function synchroniserTimer() {
+    if (document.getElementById("partie130")?.hidden) return;
     if (mode !== "jeu" || partieGagnee || debutTotal === null) return;
     if (document.hidden || !document.hasFocus()) {
         if (timerDepart !== null) actifMs += Math.max(0, Date.now() - timerDepart);
@@ -1628,7 +1629,7 @@ async function genererDepuisBouton(niveau) {
     boutons.forEach(b => b.disabled = true);
     try {
         if (!chargementBibliotheque.has(niveau)) {
-            chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120test181`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
+            chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120prod`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
         }
         const choix = (await chargementBibliotheque.get(niveau)).filter(r => r.classe.toLowerCase() === niveau);
         if (!choix.length) throw Error('Niveau absent');
@@ -1881,6 +1882,7 @@ canvas.addEventListener("pointercancel", () => {
 // EVENEMENTS CLAVIER
 // =====================================================
 function toucheClavier(e) {
+    if (document.getElementById("partie130")?.hidden || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
     const key = e.key;
 
     if (mode === "jeu" && key === "n") {
@@ -2061,7 +2063,7 @@ async function chargerCodeGrilleDepuisTexte(saisie, nomPartage = null) {
 async function retrouverGrilleBibliotheque(texte) {
     for (const niveau of ['facile','moyen','difficile','expert']) {
         try {
-            if (!chargementBibliotheque.has(niveau)) chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120test181`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
+            if (!chargementBibliotheque.has(niveau)) chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120prod`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
             const entree = (await chargementBibliotheque.get(niveau)).find(r => r.grid === texte);
             if (entree) return entree;
         } catch(e) { console.warn('Bibliothèque indisponible', niveau, e); }

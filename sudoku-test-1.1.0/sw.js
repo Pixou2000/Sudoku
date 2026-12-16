@@ -1,7 +1,6 @@
-const CACHE_PREFIX = 'sudoku-test-1.1.0-cache-';
-const CACHE_NAME = CACHE_PREFIX + '120-test25-2';
+const CACHE_NAME = 'sudoku-test-cache-v1.3.0-test1';
 const FILES_TO_CACHE = [
-  './', './index.html', './style-test25-2.css', './sudoku.js',
+  './', './index.html', './style-v130-test1.css', './navigation130.js', './sudoku.js',
   './sudoku_generator.js', './sudoku_history.js',
   './sudoku_history_import.js', './sudoku_history_ui.js',
   './sudoku_solver.js', './manifest.json', './Icone_192.png',
@@ -20,7 +19,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
-      if (name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME) await caches.delete(name);
+      if (name.startsWith('sudoku-test-cache-') && name !== CACHE_NAME) await caches.delete(name);
     }
     await self.clients.claim();
   })());
@@ -28,10 +27,15 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  if (new URL(request.url).pathname.startsWith(new URL('sudoku-test-1.1.0/', self.registration.scope).pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(request, {ignoreSearch: true});
     if (cached) return cached;
+    if (request.mode === 'navigate' && new URL(request.url).pathname === new URL(self.registration.scope).pathname) {
+      const home = await cache.match('./index.html');
+      if (home) return home;
+    }
     return fetch(request);
   })());
 });
