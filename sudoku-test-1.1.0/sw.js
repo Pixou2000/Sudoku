@@ -1,6 +1,6 @@
-const CACHE_NAME = 'sudoku-test-cache-v1.3.0-test1';
+const CACHE_NAME = 'sudoku-test-cache-v1.3.0-test21';
 const FILES_TO_CACHE = [
-  './', './index.html', './style-v130-test1.css', './navigation130.js', './sudoku.js',
+  './', './index.html', './style-v130-test21.css', './navigation130.js', './sudoku.js',
   './sudoku_generator.js', './sudoku_history.js',
   './sudoku_history_import.js', './sudoku_history_ui.js',
   './sudoku_solver.js', './manifest.json', './Icone_192.png',

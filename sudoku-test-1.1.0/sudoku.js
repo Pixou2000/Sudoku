@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.3.0 TEST 1";
+const VERSION_APP = "v1.3.0 TEST 2.1";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -148,6 +148,7 @@ function dessinerTout() {
     dessinerSelection();
 
     dessinerVictoire();
+    if (typeof planifierSauvegarde130 === "function") planifierSauvegarde130();
 }
 
 function dessinerGrille() {
@@ -456,6 +457,7 @@ if (nomSauvegarde === "sudoku") {
     if (timerEtaitActif) {
         demarrerTimer();
     }
+    planifierSauvegarde130();
 }
 
 function chargerPartie(event) {
@@ -467,6 +469,8 @@ function chargerPartie(event) {
     reader.onload = function (e) {
         try {
             const data = JSON.parse(e.target.result);
+            if (!valideSauvegarde130(data)) throw Error("Grille invalide");
+            nouvelleIdentite130();
 
             grille = data.grille ?? Array.from({ length: 9 }, () => Array(9).fill(0));
             grilleCand = data.grilleCand ?? Array.from({ length: 9 }, () =>
@@ -540,6 +544,7 @@ function chargerPartie(event) {
             afficherStatsSolveur();
             afficherStatsJeu();
             dessinerTout();
+            jouer130();
         } catch (err) {
             alert("Fichier de sauvegarde invalide");
             console.error(err);
@@ -594,9 +599,9 @@ function sauvegardeLocaleSilencieuse() {
     }
 }
 
-function chargerAutosaveLocale() {
+function chargerAutosaveLocale(donnees = null) {
     try {
-        const brut = localStorage.getItem("sudoku_autosave");
+        const brut = donnees ? JSON.stringify(donnees) : localStorage.getItem("sudoku_autosave");
         if (!brut) return;
 
         const data = JSON.parse(brut);
@@ -640,7 +645,7 @@ function chargerAutosaveLocale() {
 
         selectedCells.clear();
         caseSel = null;
-        pileUndo = [];
+        pileUndo = Array.isArray(data.pileUndo) ? data.pileUndo : [];
         drag = false;
         pointerStartCell = null;
         dragSelection = false;
@@ -700,6 +705,9 @@ function dateFormatSauvegarde() {
 // MINUTERIE
 // =====================================================
 function formaterTemps(totalSecondes) {
+    totalSecondes = Math.max(0, Math.floor(totalSecondes));
+    if (totalSecondes >= 86400) return `${Math.floor(totalSecondes/86400)} j ${Math.floor(totalSecondes%86400/3600)} h ${Math.floor(totalSecondes%3600/60)} min`;
+    if (totalSecondes >= 3600) return `${Math.floor(totalSecondes/3600)} h ${Math.floor(totalSecondes%3600/60)} min`;
     let minutes = Math.floor(totalSecondes / 60);
     let secondes = totalSecondes % 60;
 
@@ -764,6 +772,7 @@ function toggleVisibiliteCandidats() {
 // LOGIQUE SUDOKU
 // =====================================================
 function nouvelleGrille() {
+    nouvelleIdentite130();
     grilleBibliotheque = null;
     for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
@@ -1541,6 +1550,7 @@ function genererNouvellePartieNiveau(niveau, entree) {
         return;
     }
 
+    nouvelleIdentite130();
     grilleBibliotheque = entree ? {id:entree.id, classe:entree.classe, note:entree.note} : null;
     const { puzzle, solution } = resultat;
 
@@ -1597,10 +1607,7 @@ function genererNouvellePartieNiveau(niveau, entree) {
     focusGrille();
 }
 
-function confirmerNouvelleGrille() {
-    return partieGagnee || !grille.some(r => r.some(Boolean)) ||
-        confirm("Remplacer la grille actuelle ? Sauvegardez-la avant si nécessaire.");
-}
+function confirmerNouvelleGrille() { return true; }
 
 function choisirGrilleCycle(niveau, choix, stockage = localStorage, hasard = Math.random) {
     if (!choix.length) throw Error('Niveau absent');
@@ -2049,9 +2056,9 @@ async function chargerCodeGrilleDepuisTexte(saisie, nomPartage = null) {
     } catch (e) { alert("Code refusé : " + e.message); return; }
     const entree = await retrouverGrilleBibliotheque(g.flat().join(''));
     if (!confirmerNouvelleGrille()) return;
+    if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); return; }
     nouvelleGrille();
     window.solutionCourante = null;
-    if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); return; }
     grille = g;
     if (validerGrilleDepart()) {
         definirNiveauPartie("classique", grilleBibliotheque?.classe ?? null);
