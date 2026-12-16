@@ -1474,38 +1474,40 @@ function genererNouvellePartieNiveau(niveau, entree) {
 
 function confirmerNouvelleGrille() { return true; }
 
-function choisirGrilleCycle(niveau, choix, stockage = localStorage, hasard = Math.random) {
-    if (!choix.length) throw Error('Niveau absent');
-    const cle = 'sudoku_cycle_bibliotheque_v1_' + niveau;
-    const brut = stockage.getItem(cle);
-    const ids = brut === null ? [] : JSON.parse(brut);
-    if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string')) throw Error('Cycle invalide');
-    const presents = new Set(choix.map(r => r.id));
-    let vus = new Set(ids.filter(id => presents.has(id)));
-    let disponibles = choix.filter(r => !vus.has(r.id));
-    if (!disponibles.length) {
-        vus = new Set();
-        disponibles = choix;
-    }
-    const entree = disponibles[Math.floor(hasard() * disponibles.length)];
-    vus.add(entree.id);
-    stockage.setItem(cle, JSON.stringify([...vus]));
-    return entree;
+function etatBibliotheque130(niveau, choix, stockage = localStorage) {
+    const cle = 'sudoku_cycle_terminees_v130_' + niveau;
+    const debut = Number(stockage.getItem(cle) || 0);
+    const ids = new Set(choix.map(r=>r.id));
+    const codes = new Map(choix.map(r=>[SudokuCodec.encode(r.grid),r.id]));
+    const identifier = (code, nom, id) => codes.get(code) || (ids.has(id)?id:null) || (!code ? (String(nom||'').match(/^[FMDE]-\d{4}(?=-|$)/)||[])[0] : null);
+    const cours = new Set(Object.values(lire130()).map(({data:d})=>identifier(code130(d),d.nom,d.grilleBibliotheque?.id)).filter(id=>ids.has(id)));
+    const finis = new Set(historiqueParties.filter(p=>!debut || Date.parse(p.date)>=debut).map(p=>identifier(p.codeGrille,p.nom)).filter(id=>ids.has(id)));
+    const disponibles = choix.filter(r=>!cours.has(r.id)&&!finis.has(r.id));
+    return {cle,cours,finis,disponibles,reset:!disponibles.length && choix.some(r=>!cours.has(r.id))};
 }
-
+function choisirGrilleCycle(niveau, choix, stockage = localStorage, hasard = Math.random) {
+    const e=etatBibliotheque130(niveau,choix,stockage);
+    let disponibles=e.disponibles;
+    if(e.reset){stockage.setItem(e.cle,String(Date.now()));disponibles=choix.filter(r=>!e.cours.has(r.id));}
+    return disponibles.length ? disponibles[Math.floor(hasard()*disponibles.length)] : null;
+}
+async function chargerBibliotheque130(niveau){
+    if (!chargementBibliotheque.has(niveau)) {
+        chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120prod`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
+    }
+    return (await chargementBibliotheque.get(niveau)).filter(r=>r.classe.toLowerCase()===niveau);
+}
 async function genererDepuisBouton(niveau) {
     if (!['facile','moyen','difficile','expert'].includes(niveau) || selectionBibliothequeEnCours) return;
-    if (!confirmerNouvelleGrille()) return;
     selectionBibliothequeEnCours = true;
-    const boutons = [...document.querySelectorAll('.btn-generation')];
+    const boutons = [...document.querySelectorAll('.btn-generation, .niveauChoix130')];
     boutons.forEach(b => b.disabled = true);
     try {
-        if (!chargementBibliotheque.has(niveau)) {
-            chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120prod`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
-        }
-        const choix = (await chargementBibliotheque.get(niveau)).filter(r => r.classe.toLowerCase() === niveau);
-        if (!choix.length) throw Error('Niveau absent');
-        genererNouvellePartieNiveau(niveau, choisirGrilleCycle(niveau, choix));
+        const choix=await chargerBibliotheque130(niveau);
+        if(!choix.length)throw Error('Niveau absent');
+        const entree=choisirGrilleCycle(niveau,choix);
+        if(!entree){alert('Toutes les grilles de ce niveau sont en cours.');return;}
+        genererNouvellePartieNiveau(niveau,entree);
         focusGrille();
     } catch(e) { console.error(e); alert('Bibliothèque indisponible. Réessayez.'); }
     finally { selectionBibliothequeEnCours = false; boutons.forEach(b => b.disabled = false); }
