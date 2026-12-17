@@ -1,5 +1,5 @@
 // =====================================================
-// HISTORIQUE — liste, détail et statistiques (TEST 3.5)
+// HISTORIQUE — liste, détail et statistiques (TEST 3.5.1)
 // =====================================================
 
 function formaterDateHistorique(iso) {
@@ -23,6 +23,8 @@ let indexBibliothequeHistorique130 = null;
 let chargementHistorique130 = null;
 const informationsHistorique130 = new WeakMap();
 let vueHistorique130 = null;
+let recalculNotesHistorique130 = null;
+const evaluationsHistorique130 = new Map(); // Une seule analyse par code au cours de cette session.
 
 function elementHistorique130(tag, texte, parent, classe) {
     const e = document.createElement(tag);
@@ -166,20 +168,24 @@ function ouvrirHistoriqueModal() {
     };
     vueHistorique130.actualiser = actualiser;
     controlesHistorique130(cadre,actualiser);
+    ajouterStatutNotesHistorique130(cadre);
     cadre.append(liste);
     const actions = elementHistorique130("div",null,cadre,"historiqueActions130");
     bouton130(actions,"Importer des sauvegardes JSON",ouvrirImportHistorique);
-    bouton130(actions,"Exporter l’historique CSV",exporterHistoriqueCSV);
+    vueHistorique130.boutonExport = bouton130(actions,"Exporter l’historique CSV",exporterHistoriqueCSV);
+    vueHistorique130.boutonExport.disabled = !!recalculNotesHistorique130;
     const effacer = bouton130(actions,"Effacer l’historique",()=>{effacerHistoriqueParties();actualiser();});
     effacer.classList.add("historiqueEffacer130");
     actualiser();
     chargerIndexHistorique130().then(actualiser).catch(console.warn);
+    lancerRecalculNotesHistorique130();
 }
 function fermerHistoriqueModal() {
     accueil130();
 }
 function actualiserHistorique130() {
-    if (vueHistorique130?.cadre.isConnected) vueHistorique130.actualiser?.();
+    rafraichirVueHistorique130();
+    if (vueHistoriqueActive130()) lancerRecalculNotesHistorique130();
 }
 
 function ajouterValeursHistorique130(parent, lignes) {
@@ -199,14 +205,112 @@ function verifierGrilleHistorique130(info) {
         const g = Array.from({length:9},(_,i)=>Array.from(info.texte.slice(i*9,i*9+9),Number));
         info.cache.verifiee = !g.some((r,l)=>r.some((n,c)=>n&&!estValidePlacementDansGrille(g,l,c,n))) &&
             compterSolutions(g.map(r=>r.slice()),2)===1;
-        if (info.cache.verifiee && !noteValideHistorique130(info.note)) {
-            try {
-                const a = resoudreSudokuJS(g.map(r=>r.slice()));
-                if (a.success) info.cache.noteCalculee = noterSudokuJS(a.stats)?.note ?? null;
-            } catch (e) {console.warn("Note indisponible",e);}
-        }
     } catch (e) {info.cache.verifiee = false; console.warn(e);}
     return info.cache.verifiee;
+}
+
+// Calcul de note exclusivement à partir des indices initiaux. Ne jamais utiliser
+// les chiffres placés, le temps du joueur ou son nombre de guesses.
+function calculerNoteHistorique130(info) {
+    if (noteValideHistorique130(info.note)) return info.note;
+    if (!info.code || !info.texte) return null;
+    if (evaluationsHistorique130.has(info.code)) {
+        const resultat = evaluationsHistorique130.get(info.code);
+        info.cache.verifiee = resultat.unique;
+        info.cache.noteCalculee = resultat.note;
+        return resultat.note;
+    }
+    const unique = verifierGrilleHistorique130(info);
+    let note = null;
+    if (unique) {
+        try {
+            const g = Array.from({length:9},(_,i)=>Array.from(info.texte.slice(i*9,i*9+9),Number));
+            const a = resoudreSudokuJS(g);
+            const n = a.success ? noterSudokuJS(a.stats)?.note : null;
+            if (noteValideHistorique130(n)) note = n;
+        } catch (e) {console.warn("Note historique indisponible",e);}
+    }
+    info.cache.noteCalculee = note;
+    evaluationsHistorique130.set(info.code,{unique,note});
+    return note;
+}
+
+function evaluerPartieHistorique130(p) {
+    if (!p || typeof p !== "object") return false;
+    // Une ancienne note valide ne doit jamais être écrasée.
+    if (noteValideHistorique130(p.note)) {
+        if (classesHistorique130.includes(p.classe)) return false;
+        p.classe = classeNoteHistorique130(p.note);
+        return true;
+    }
+    const info = informationsPartieHistorique130(p);
+    const note = calculerNoteHistorique130(info);
+    if (!noteValideHistorique130(note)) return false;
+    p.note = note;
+    // Les niveaux d'origine (par exemple Sport Cérébral N15) restent inchangés.
+    p.classe = classeNoteHistorique130(note);
+    return true;
+}
+
+function vueHistoriqueActive130() {
+    return !page130.hidden && !!vueHistorique130?.cadre.isConnected;
+}
+function rafraichirVueHistorique130() {
+    if (!vueHistoriqueActive130()) return;
+    if (vueHistorique130.statut) {
+        vueHistorique130.statut.hidden = !recalculNotesHistorique130;
+    }
+    if (vueHistorique130.boutonExport) vueHistorique130.boutonExport.disabled = !!recalculNotesHistorique130;
+    vueHistorique130.actualiser?.();
+}
+function ajouterStatutNotesHistorique130(cadre) {
+    const statut = elementHistorique130("p","Calcul des notes manquantes…",cadre,"historiqueCompte130");
+    statut.setAttribute("role","status");
+    statut.hidden = !recalculNotesHistorique130;
+    vueHistorique130.statut = statut;
+}
+
+// Travail par petits lots, avec sauvegarde régulière : le joueur reste libre
+// de quitter cette page, les notes restantes seront traitées à sa prochaine visite.
+function lancerRecalculNotesHistorique130() {
+    if (recalculNotesHistorique130) return recalculNotesHistorique130;
+    const aFaire = historiqueParties.filter(p => p && typeof p === "object" &&
+        (noteValideHistorique130(p.note)
+            ? !classesHistorique130.includes(p.classe)
+            : !!(p.codeGrille || p.idBibliotheque || /^([FMDE]-\d{4})(?:-(Facile|Moyen|Difficile|Expert))?(?: \(\d+\))?$/i.test(p.nom || ""))));
+    if (!aFaire.length) return Promise.resolve(0);
+
+    // Lancer après le chargement de la bibliothèque, afin d'éviter tout calcul
+    // du solveur pour une grille dont la note est déjà connue.
+    recalculNotesHistorique130 = (async () => {
+        await chargerIndexHistorique130();
+        let total = 0, modifie = false, depuis = Date.now(), traite = 0;
+        try {
+            for (const p of aFaire) {
+                if (!vueHistoriqueActive130()) break;
+                if (!historiqueParties.includes(p)) continue; // historique éventuellement effacé
+                if (evaluerPartieHistorique130(p)) { total++; modifie = true; }
+                traite++;
+                if (traite >= 8 || Date.now()-depuis >= 40) {
+                    if (modifie) { sauverHistoriqueParties(); modifie = false; rafraichirVueHistorique130(); }
+                    await new Promise(resolve=>setTimeout(resolve,0));
+                    traite = 0; depuis = Date.now();
+                }
+            }
+        } finally {
+            if (modifie) sauverHistoriqueParties();
+        }
+        return total;
+    })().catch(e=>{console.warn("Évaluation de l’historique interrompue",e);return 0;})
+        .finally(()=>{
+            recalculNotesHistorique130 = null;
+            rafraichirVueHistorique130();
+        });
+    if (vueHistoriqueActive130()) {
+        if (vueHistorique130.statut) vueHistorique130.statut.hidden = false;
+        if (vueHistorique130.boutonExport) vueHistorique130.boutonExport.disabled = true;
+    }
+    return recalculNotesHistorique130;
 }
 
 function ouvrirDetailHistorique130(p) {
@@ -220,6 +324,8 @@ function ouvrirDetailHistorique130(p) {
         if (!cadre.isConnected || vueHistorique130?.cadre !== cadre) return;
         let info = informationsPartieHistorique130(p,true);
         const rejouable = verifierGrilleHistorique130(info);
+        // Le détail reste utilisable même avant la fin du recalcul automatique.
+        if (indexBibliothequeHistorique130 && historiqueParties.includes(p) && evaluerPartieHistorique130(p)) sauverHistoriqueParties();
         info = informationsPartieHistorique130(p,true);
         donnees.replaceChildren();
         ajouterValeursHistorique130(donnees,[
@@ -251,8 +357,10 @@ function ouvrirDetailHistorique130(p) {
             elementHistorique130("p","Grille initiale indisponible : impossible de rejouer ou partager cette partie.",donnees,"historiqueCompte130");
         }
     };
+    vueHistorique130.actualiser = remplir;
     remplir();
     chargerIndexHistorique130().then(remplir).catch(console.warn);
+    lancerRecalculNotesHistorique130();
 }
 
 async function partagerHistorique130(info,p) {
@@ -289,8 +397,11 @@ function ouvrirStatistiquesHistorique130() {
         ]);
     };
     vueHistorique130.actualiser = actualiser;
-    controlesHistorique130(cadre,actualiser);cadre.append(stats);
+    controlesHistorique130(cadre,actualiser);
+    ajouterStatutNotesHistorique130(cadre);
+    cadre.append(stats);
     actualiser();chargerIndexHistorique130().then(actualiser).catch(console.warn);
+    lancerRecalculNotesHistorique130();
 }
 
 function echapperCSV(valeur) {
