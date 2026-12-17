@@ -19,7 +19,7 @@ function bouton130(parent,label,action){const b=document.createElement('button')
 function jouer130(){nav130.hidden=page130.hidden=true;partie130.hidden=false;partiePresente130=true;if(!actif130)actif130=id130();ajusterCanvas();dessinerTout();demarrerTimer();planifierSauvegarde130();}
 function accueil130(){if(!partie130.hidden){sauvegardeLocaleSilencieuse();partiePresente130=true;}partie130.hidden=page130.hidden=true;nav130.hidden=false;menu130();}
 function rubrique130(titre,actions=[],message=''){nav130.hidden=partie130.hidden=true;page130.hidden=false;document.getElementById('titre130').textContent=titre;contenu130.replaceChildren();if(message){const p=document.createElement('p');p.textContent=message;contenu130.append(p);}for(const [label,action] of actions)bouton130(contenu130,label,action);}
-function menu130(){const m=document.getElementById('menu130');m.replaceChildren();const entries=[['Grilles en cours ('+Object.keys(lire130()).length+')',liste130],['Nouvelle grille',nouvelleBibliotheque130],['Saisir une grille',saisie130],['Scanner une grille',scannerGrille],['Charger une grille',()=>rubrique130('Charger une grille',[['Charger un code',chargerCodeGrille],['Choisir un fichier',()=>document.getElementById('fileLoader').click()]])],['Historique',ouvrirHistoriqueModal],['Statistiques',ouvrirStatistiquesHistorique130],['Paramètres',()=>rubrique130('Paramètres',[],'À développer dans un prochain test.')],['Aide',ouvrirAide]];for(const [label,action] of entries){const b=bouton130(m,label,action);const a=document.createElement('span');a.textContent='›';b.append(a);}}
+function menu130(){const m=document.getElementById('menu130');m.replaceChildren();const entries=[['Grilles en cours ('+Object.keys(lire130()).length+')',liste130],['Nouvelle grille',nouvelleBibliotheque130],['Saisir une grille',saisie130],['Scanner une grille',scannerGrille],['Charger une grille',()=>rubrique130('Charger une grille',[['Charger un code',chargerCodeGrille],['Choisir un fichier',()=>document.getElementById('fileLoader').click()]])],['Historique',ouvrirHistoriqueModal],['Statistiques',ouvrirStatistiquesHistorique130],['Paramètres',ouvrirParametres130],['Aide',ouvrirAide]];for(const [label,action] of entries){const b=bouton130(m,label,action);const a=document.createElement('span');a.textContent='›';b.append(a);}}
 // Les points d'entrée existants ouvrent la page de jeu après validation.
 const gen130=genererNouvellePartieNiveau;genererNouvellePartieNiveau=function(...args){gen130(...args);jouer130();};
 const val130=validerGrilleDepart;validerGrilleDepart=function(...args){const result=val130(...args);if(result)jouer130();return result;};
@@ -69,4 +69,51 @@ function saisie130(){
  contenu130.append(resultat);resultat.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
  const jouer=bouton130(contenu130,'Jouer',()=>{if(!valide)return;const code=SudokuCodec.encode(g.flat().join(''));if(doublonCode130(code))return;nouvelleGrille();window.solutionCourante=null;grille=g.map(r=>r.slice());nomSauvegarde=nomTentative130(nom.value.trim()||'Sudoku',code);if(validerGrilleDepart()){definirNiveauPartie('classique',grilleBibliotheque?.classe??null);afficherNomPartie();planifierSauvegarde130();}});jouer.hidden=true;
  plateau.addEventListener('keydown',e=>{if(/^[1-9]$/.test(e.key)){e.preventDefault();modifier(Number(e.key));}else if(['Backspace','Delete','0'].includes(e.key)){e.preventDefault();modifier(0);}});afficher();
+}
+
+// Réglages globaux du jeu, enregistrés à chaque modification.
+function ouvrirParametres130(){
+    if(!partie130.hidden) accueil130();
+    rubrique130('Paramètres');
+    function groupe(titre){
+        const section=document.createElement('section');section.className='paramGroupe130';
+        const h=document.createElement('h3');h.textContent=titre;section.append(h);contenu130.append(section);
+        return section;
+    }
+    const controles=[];
+    function option(parent,cle,texte){
+        const label=document.createElement('label');label.className='paramLigne130';
+        const nom=document.createElement('span');nom.textContent=texte;
+        const input=document.createElement('input');input.type='checkbox';input.id='param130-'+cle;input.checked=parametres130[cle];
+        input.addEventListener('change',()=>{
+            if(!enregistrerParametres130({...parametres130,[cle]:input.checked}))input.checked=parametres130[cle];
+        });
+        label.append(nom,input);parent.append(label);
+        controles.push([cle,input]);
+    }
+    const aide=groupe('Aide au jeu');
+    option(aide,'contradictions','Signaler les contradictions');
+    option(aide,'effacementAuto','Effacer automatiquement les candidats impossibles');
+    option(aide,'griserCompletes','Griser et désactiver les chiffres complétés');
+    option(aide,'surlignerIdentiques','Surligner les chiffres identiques (double clic)');
+    option(aide,'surlignerZone','Surligner la ligne, la colonne et le bloc');
+    const affichage=groupe('Affichage');
+    option(affichage,'chronoJeu','Afficher le temps de jeu');
+    option(affichage,'chronoTotal','Afficher le temps total');
+    const disposition=document.createElement('label');disposition.className='paramLigne130 paramDisposition130';
+    const nom=document.createElement('span');nom.textContent='Présentation des candidats';
+    const select=document.createElement('select');select.id='param130-presentationCandidats';
+    for(const [val,texte] of [['positions','Positions 3 × 3'],['ligne','En ligne au centre']]){
+        const opt=document.createElement('option');opt.value=val;opt.textContent=texte;select.append(opt);
+    }
+    select.value=parametres130.presentationCandidats;
+    select.addEventListener('change',()=>{if(!enregistrerParametres130({...parametres130,presentationCandidats:select.value}))select.value=parametres130.presentationCandidats;});
+    disposition.append(nom,select);affichage.append(disposition);
+    bouton130(contenu130,'Rétablir les paramètres par défaut',()=>{
+        if(!confirm('Rétablir les paramètres par défaut ?')) return;
+        if(enregistrerParametres130(PARAMETRES_DEFAUT130)){
+            for(const [cle,input] of controles)input.checked=parametres130[cle];
+            select.value=parametres130.presentationCandidats;
+        }
+    });
 }

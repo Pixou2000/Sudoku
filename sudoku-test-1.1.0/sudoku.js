@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus();
 }
-const VERSION_APP = "v1.3.0 TEST 3.5.1";
+const VERSION_APP = "v1.3.0 TEST 4";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -74,6 +74,44 @@ let grilleErreur = Array.from({ length: 9 }, () => Array(9).fill(false));
 let grilleCand = Array.from({ length: 9 }, () =>
     Array.from({ length: 9 }, () => [])
 );
+
+// Paramètres personnels, indépendants des sauvegardes de parties.
+const CLE_PARAMETRES130 = "sudoku_parametres_v1";
+const PARAMETRES_DEFAUT130 = Object.freeze({
+    contradictions: true,
+    effacementAuto: true,
+    griserCompletes: false,
+    surlignerIdentiques: true,
+    surlignerZone: true,
+    chronoJeu: true,
+    chronoTotal: true,
+    presentationCandidats: "positions"
+});
+function normaliserParametres130(data) {
+    const resultat = {...PARAMETRES_DEFAUT130};
+    if (!data || typeof data !== "object") return resultat;
+    for (const [cle, valeur] of Object.entries(PARAMETRES_DEFAUT130)) {
+        if (typeof valeur === "boolean" && typeof data[cle] === "boolean") resultat[cle] = data[cle];
+    }
+    if (["positions","ligne"].includes(data.presentationCandidats)) resultat.presentationCandidats = data.presentationCandidats;
+    return resultat;
+}
+function lireParametres130() {
+    try { return normaliserParametres130(JSON.parse(localStorage.getItem(CLE_PARAMETRES130))); }
+    catch (e) { console.warn("Paramètres illisibles",e); return {...PARAMETRES_DEFAUT130}; }
+}
+let parametres130 = lireParametres130();
+function enregistrerParametres130(nouveaux) {
+    const valeurs = normaliserParametres130(nouveaux);
+    try { localStorage.setItem(CLE_PARAMETRES130,JSON.stringify(valeurs)); }
+    catch (e) { console.warn(e); alert("Impossible d’enregistrer les paramètres."); return false; }
+    parametres130 = valeurs;
+    afficherTimer();
+    mettreAJourClavier();
+    afficherStatsJeu();
+    dessinerTout();
+    return true;
+}
 
 // Variables pour Pointer Events
 let pointerStartCell = null;
@@ -144,6 +182,7 @@ function dessinerTout() {
     dessinerSelection();
 
     dessinerVictoire();
+    mettreAJourChiffresCompletes130();
     if (typeof planifierSauvegarde130 === "function") planifierSauvegarde130();
 }
 
@@ -183,7 +222,7 @@ function dessinerGrille() {
 }
 
 function dessinerSurlignage() {
-    if (!caseSel) return;
+    if (!caseSel || !parametres130.surlignerZone) return;
     let l = caseSel.l;
     let c = caseSel.c;
 
@@ -216,7 +255,7 @@ function dessinerChiffres() {
                 let x = c * tailleCell + tailleCell / 2;
                 let y = l * tailleCell + tailleCell / 2;
 
-                if (!estValidePlacement(l, c, n)) {
+                if ((mode === "preparation" || parametres130.contradictions) && !estValidePlacement(l, c, n)) {
                     ctx.fillStyle = "red";
                     const taillePolice = Math.floor(tailleCell * 0.7);
                     ctx.font = `${taillePolice}px Arial`;
@@ -246,31 +285,30 @@ function dessinerChiffres() {
 
 function dessinerCandidats() {
     if (candidatsMasques) return;
-    ctx.font = "14px 'Patrick Hand'";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
     for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
-            if (grille[l][c] === 0) {
-                for (let cand of grilleCand[l][c]) {
-                    let n = cand.n;
+            if (grille[l][c] !== 0 || !grilleCand[l][c].length) continue;
+            const liste = grilleCand[l][c];
+            const ligne = parametres130.presentationCandidats === "ligne";
+            // En ligne : espacement centré, adapté au nombre de candidats.
+            const ordonnes = ligne ? liste.slice().sort((a,b)=>a.n-b.n) : liste;
+            const pas = Math.min(tailleCell * 0.24, tailleCell * 0.91 / ordonnes.length);
+            ctx.font = ligne ? Math.max(8,Math.min(18,Math.floor(tailleCell * 0.34))) + "px 'Patrick Hand'" : "14px 'Patrick Hand'";
 
-                    let posX = (n - 1) % 3;
-                    let posY = Math.floor((n - 1) / 3);
-
-                    let x = c * tailleCell + posX * (tailleCell / 3) + tailleCell / 6;
-                    let y = l * tailleCell + posY * (tailleCell / 3) + tailleCell / 6;
-
-                    if (estValidePlacement(l, c, n)) {
-                        ctx.fillStyle = cand.c;
-                    } else {
-                        ctx.fillStyle = couleurCandidatErreur;
-                    }
-
-                    ctx.fillText(n, x, y);
-                }
-            }
+            ordonnes.forEach((cand,i) => {
+                const n = cand.n;
+                const x = ligne ? (c + 0.5) * tailleCell + (i-(ordonnes.length-1)/2)*pas
+                    : c * tailleCell + ((n-1)%3) * tailleCell/3 + tailleCell/6;
+                const y = ligne ? (l + 0.5) * tailleCell
+                    : l * tailleCell + Math.floor((n-1)/3)*tailleCell/3 + tailleCell/6;
+                ctx.fillStyle = (mode === "preparation" || parametres130.contradictions) && !estValidePlacement(l,c,n)
+                    ? couleurCandidatErreur : cand.c;
+                if (ligne) ctx.fillText(n,x,y,pas*0.9);
+                else ctx.fillText(n,x,y);
+            });
         }
     }
 }
@@ -587,6 +625,8 @@ function afficherTimer() {
     actualiserTemps();
     document.getElementById("timer").textContent = formaterTemps(tempsEcoule);
     document.getElementById("timerTotal").textContent = formaterTemps(tempsTotal);
+    document.getElementById("chronoJeu130").hidden = !parametres130.chronoJeu;
+    document.getElementById("chronoTotal130").hidden = !parametres130.chronoTotal;
 }
 function demarrerTimer() {
     if (mode !== "jeu" || partieGagnee) return;
@@ -1042,11 +1082,45 @@ function verifierGrille() {
     }
 }
 
+// Un chiffre n'est complet que si les neuf occurrences ne se contredisent pas.
+// On ne consulte jamais la solution (ce serait une aide supplémentaire).
+function chiffreComplet130(n) {
+    if (mode !== "jeu") return false;
+    let compte = 0;
+    for (let l=0;l<9;l++) for (let c=0;c<9;c++) {
+        if (grille[l][c] === n) {
+            if (!estValidePlacement(l,c,n)) return false;
+            compte++;
+        }
+    }
+    return compte === 9;
+}
+function peutRetirerCandidatComplet130(n) {
+    // Lorsque l'effacement automatique est désactivé, permettre encore le
+    // retrait manuel d'un candidat ancien, sans pouvoir en ajouter d'autres.
+    return modeCandidat && getCellsSelectionnees().some(({l,c})=>
+        !grilleFixe[l][c] && grille[l][c]===0 && grilleCand[l][c].some(x=>x.n===n));
+}
+function chiffreBloque130(n) {
+    return parametres130.griserCompletes && chiffreComplet130(n) && !peutRetirerCandidatComplet130(n);
+}
+function mettreAJourChiffresCompletes130() {
+    for (let n=1;n<=9;n++) {
+        const bouton = document.getElementById("chiffreClavier"+n);
+        if (!bouton) continue;
+        const complet = parametres130.griserCompletes && chiffreComplet130(n);
+        bouton.classList.toggle("complet130",complet);
+        bouton.disabled = complet && !peutRetirerCandidatComplet130(n);
+        bouton.title = complet ? n + " : 9 chiffres placés" : "";
+    }
+}
+
 function mettreAJourClavier() {
     const clavier = document.getElementById("clavier");
     const btn = document.getElementById("btnCandidatClavier");
 
     if (!clavier || !btn) return;
+    mettreAJourChiffresCompletes130();
 
     if (modeCandidat) {
         clavier.classList.remove("mode-chiffre");
@@ -1067,7 +1141,7 @@ function mettreAJourClavier() {
 // ACTIONS UTILISATEUR
 // =====================================================
 function touche(n) {
-    if (partieGagnee) return;
+    if (partieGagnee || chiffreBloque130(n)) return;
     if (mode === "preparation") {
         const cellules = getCellsSelectionnees();
 
@@ -1084,6 +1158,7 @@ function touche(n) {
     if (mode === "jeu") {
         if (modeCandidat) {
             const cellules = getCellsSelectionnees();
+            const chiffreComplet = parametres130.griserCompletes && chiffreComplet130(n);
             let candidatColorieNonDefaut = false;
 
             cellules.forEach(({ l, c }) => {
@@ -1098,7 +1173,7 @@ function touche(n) {
                     if (statsJeu) {
                         statsJeu.candidats_supprimes_manuel += 1;
                     }
-                } else {
+                } else if (!chiffreComplet) {
                     liste.push({ n: n, c: couleurCandidat });
                     liste.sort((a, b) => a.n - b.n);
 
@@ -1124,7 +1199,7 @@ function touche(n) {
 
             if (statsJeu) statsJeu.chiffres_places += 1;
 
-            supprimerCandidatAutour(caseSel.l, caseSel.c, n);
+            if (parametres130.effacementAuto) supprimerCandidatAutour(caseSel.l, caseSel.c, n);
         }
 
         verifierGrille();
@@ -1135,6 +1210,7 @@ function touche(n) {
 }
 
 function toucheBouton(n) {
+    if (partieGagnee || chiffreBloque130(n)) return;
     sauverEtat();
     touche(n);
 }
@@ -1669,11 +1745,12 @@ canvas.addEventListener("pointerup", (e) => {
     const maintenant = Date.now();
 
     const doubleTap =
+        parametres130.surlignerIdentiques &&
         lastTapCell &&
         memeCellule(cell, lastTapCell) &&
         (maintenant - lastTapTime < 350);
 
-    // 1. Double tap : fonctionne dans tous les cas
+    // 1. Double tap : sélection des valeurs identiques si l’option est active.
     if (doubleTap) {
         if (tapTimer) {
             clearTimeout(tapTimer);
@@ -1717,12 +1794,14 @@ canvas.addEventListener("pointerup", (e) => {
     if (caseSel && memeCellule(cell, caseSel)) {
         if (tapTimer) clearTimeout(tapTimer);
 
-        tapTimer = setTimeout(() => {
+        const deselectionner = () => {
             selectedCells.clear();
             caseSel = null;
             dessinerTout();
             tapTimer = null;
-        }, 350);
+        };
+        if (parametres130.surlignerIdentiques) tapTimer = setTimeout(deselectionner,350);
+        else deselectionner();
     } else {
         if (tapTimer) {
             clearTimeout(tapTimer);
@@ -1760,9 +1839,8 @@ function toucheClavier(e) {
         return;
     }
 
-    if (key >= "1" && key <= "9") {
-        sauverEtat();
-        touche(Number(key));
+    if (/^[1-9]$/.test(key)) {
+        toucheBouton(Number(key));
         return;
     }
 
@@ -1844,8 +1922,9 @@ function afficherStatsJeu() {
         "1er guess : " + tPremierGuess + "\n" +
         "\n" +
         "Effacements : " + statsJeu.effacements + "\n" +
-        "Undo : " + statsJeu.undo + "\n" +
-        "Temps de jeu : " + formaterTemps(tempsEcoule) + "\nTemps total : " + formaterTemps(tempsTotal);
+        "Undo : " + statsJeu.undo +
+        (parametres130.chronoJeu ? "\nTemps de jeu : " + formaterTemps(tempsEcoule) : "") +
+        (parametres130.chronoTotal ? "\nTemps total : " + formaterTemps(tempsTotal) : "");
 }
 
 function enregistrerGuessSiBesoin() {
