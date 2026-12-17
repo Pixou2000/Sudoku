@@ -53,6 +53,53 @@
     .paramDisposition130 select {font-size:16px;min-height:40px;padding:6px;border:1px solid #aaa;border-radius:8px;background:#fff;}
     #clavier.mode-chiffre .num.complet130,#clavier.mode-candidat .num.complet130 {background:#e5e5e5;color:#888;border-color:#ccc;opacity:.65;cursor:default;}
     #contenu130 [hidden]{display:none!important;}
+
+    /* TEST 5 : page de jeu compacte, indépendante des pages d'accueil. */
+    #partie130 {max-width:1180px;margin:0 auto;text-align:center;}
+    .enteteJeu130 {display:flex;align-items:center;gap:6px;min-height:44px;text-align:left;}
+    .enteteJeu130 button,.enteteJeu130 summary {min-height:40px;box-sizing:border-box;cursor:pointer;}
+    .enteteJeu130>button:first-child {white-space:nowrap;flex:none;}
+    #nomPartie {min-width:0;flex:1;font-size:clamp(12px,3vw,16px);font-weight:bold;overflow-wrap:anywhere;line-height:1.2;}
+    .iconeJeu130,.autresJeu130>summary {width:42px;font-size:23px;padding:2px;display:grid;place-items:center;flex:none;}
+    .autresJeu130 {position:relative;flex:none;}
+    .autresJeu130>summary {border:1px solid #888;border-radius:8px;background:#f0f0f0;list-style:none;}
+    .autresJeu130>summary::-webkit-details-marker {display:none;}
+    .menuJeu130 {position:absolute;z-index:20;right:0;top:calc(100% + 4px);width:min(270px,85vw);box-sizing:border-box;border:1px solid #ccc;border-radius:10px;background:white;box-shadow:0 6px 24px #0002;padding:8px;display:grid;gap:5px;text-align:left;max-height:70vh;overflow:auto;}
+    .menuJeu130 button {display:block;width:100%;text-align:left;min-height:40px;font-size:14px;}
+    .menuJeu130 details summary {font-size:14px;padding:8px;min-height:36px;}
+    .menuJeu130 details button {margin:4px 0;}
+    .infosJeu130 {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 16px;font-size:14px;font-variant-numeric:tabular-nums;margin:2px 0 6px;}
+    #infoMode {display:none!important;}
+    #jeu {display:flex;flex-direction:row;align-items:flex-start;justify-content:center;gap:12px;margin:0;}
+    #sudokuCanvas {flex:none;display:block;max-width:100%;outline:none;}
+    #commandesJeu {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:stretch;gap:6px;width:min(410px,100%);flex:0 0 auto;}
+    #clavier,#commandesCandidats {display:grid;gap:5px;grid-template-rows:repeat(4,48px);min-width:0;}
+    #clavier {grid-template-columns:repeat(3,minmax(0,1fr));}
+    #clavier button {font-size:23px;min-width:0;}
+    #commandesCandidats {grid-template-columns:minmax(0,1fr);}
+    #commandesCandidats button {font-size:13px;padding:3px;line-height:1.15;}
+    #clavier.mode-chiffre .num.complet130,#clavier.mode-candidat .num.complet130 {background:#d8d8d8;border-color:#bcbcbc;opacity:1;color:#777;}
+    .outilsJeu130 {grid-column:1/-1;display:grid;gap:5px;text-align:left;}
+    .actionsSelection130,.actionsCouleurs130 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+    .actionsCouleurs130 {grid-template-columns:repeat(3,minmax(0,1fr));}
+    .outilsJeu130 button {font-size:12px;padding:4px;min-height:38px;line-height:1.15;}
+    #multiSelection130[aria-pressed=true] {background:#dcecff;border-color:#3979b8;color:#164b7e;font-weight:bold;}
+    .palettes130 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+    .palettes130 label {display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid #ccc;border-radius:8px;min-height:38px;font-size:12px;white-space:nowrap;}
+    .palettes130 input[type=color] {width:30px;height:30px;padding:1px;border:0;background:transparent;cursor:pointer;flex:none;}
+    #zoneStats {margin-top:8px;}
+    #zoneStats pre {max-width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;}
+    @media(max-width:850px) {
+      #jeu {flex-direction:column;align-items:center;gap:6px;}
+      #commandesJeu {width:min(100%,620px);}
+      #clavier,#commandesCandidats {grid-template-rows:repeat(4,42px);}
+    }
+    @media(max-width:380px) {
+      .enteteJeu130 {gap:4px;}
+      .enteteJeu130>button:first-child {padding:4px 6px;font-size:13px;}
+      .iconeJeu130,.autresJeu130>summary {width:38px;}
+      .palettes130 label {font-size:11px;gap:2px;}
+    }
   </style>
   <link rel="manifest" href="manifest.json">
 </head>
@@ -63,155 +110,49 @@
 
   <main id="navigation130">
 <h1>Sudoku</h1><div id="menu130"></div>
-<button id="version130" type="button">V1.3.0 TEST 4</button>
+<button id="version130" type="button">V1.3.0 TEST 5</button>
 </main>
-<main id="page130" hidden><button onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
+<main id="page130" hidden><button id="retourPage130" onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
 <div id="partie130" hidden>
-<div class="header-top"><button onclick="accueil130()">‹ Accueil</button>
-    <h1>
-      Sudoku
-      <span id="versionApp" class="version-app"></span>
-    </h1>
-
-    <button class="btn-aide-top" onclick="ouvrirAide()">Aide</button>
-  </div>
-
-  <div id="toolbar">
-
-    <!-- Ligne 1 : nouvelle grille -->
-    <div class="toolbar-row">
-      <span class="toolbar-label">Nouvelle grille :</span>
-
-      <button class="btn-creation" onclick="if (confirmerNouvelleGrille()) nouvelleGrille()">Grille vide</button>
-
-      <button class="btn-creation" onclick="scannerGrille()">Scanner grille</button>
-      <button class="btn-creation" onclick="chargerCodeGrille()">Charger un code</button>
-      <button onclick="afficherCodeGrille()">Code grille</button>
-      <button onclick="copierLienGrille()">Copier le lien</button>
-      <button onclick="partagerGrille()">Partager grille</button>
-    </div>
-    <div class="toolbar-row">
-      <span class="toolbar-label label-generation">Choisir une grille :</span>
-      <div style="display:flex;flex-wrap:wrap;gap:4px">
-        <button class="btn-generation" onclick="genererDepuisBouton('facile')">Facile</button>
-        <button class="btn-generation" onclick="genererDepuisBouton('moyen')">Moyen</button>
-        <button class="btn-generation" onclick="genererDepuisBouton('difficile')">Difficile</button>
-        <button class="btn-generation" onclick="genererDepuisBouton('expert')">Expert</button>
+  <div class="enteteJeu130">
+    <button onclick="accueil130()">‹ Accueil</button>
+    <div id="nomPartie">Sudoku</div>
+    <button class="iconeJeu130" onclick="ouvrirParametres130()" aria-label="Paramètres" title="Paramètres">⚙</button>
+    <details id="autresJeu130" class="autresJeu130">
+      <summary aria-label="Autres fonctions" title="Autres fonctions">⋯</summary>
+      <div class="menuJeu130" onclick="if(event.target.tagName==='BUTTON')document.getElementById('autresJeu130').open=false">
+        <button onclick="partagerGrille()">Partager la grille</button>
+        <button onclick="copierLienGrille()">Copier le lien</button>
+        <button onclick="afficherCodeGrille()">Code de la grille</button>
+        <button onclick="sauverPartie()">Exporter la partie (JSON)</button>
+        <button onclick="analyserStatsGrille();afficherZoneStats130(true)">Analyser la grille</button>
+        <button onclick="afficherZoneStats130()">Statistiques de la partie</button>
+        <button onclick="ouvrirAide()">Aide</button>
+        <details><summary>Développement</summary>
+          <button onclick="if(confirmerNouvelleGrille())nouvelleGrille()">Grille vide</button>
+          <button onclick="scannerGrille()">Scanner grille</button>
+          <button onclick="chargerCodeGrille()">Charger un code</button>
+          <button onclick="document.getElementById('fileLoader').click()">Charger un fichier</button>
+          <button class="btn-generation" onclick="genererDepuisBouton('facile')">Facile</button>
+          <button class="btn-generation" onclick="genererDepuisBouton('moyen')">Moyen</button>
+          <button class="btn-generation" onclick="genererDepuisBouton('difficile')">Difficile</button>
+          <button class="btn-generation" onclick="genererDepuisBouton('expert')">Expert</button>
+          <button onclick="ouvrirHistoriqueModal()">Historique</button>
+          <button onclick="ouvrirImportHistorique()">Import historique</button>
+          <button onclick="exporterHistoriqueCSV()">Export CSV</button>
+          <button onclick="effacerHistoriqueParties()">Effacer historique</button>
+          <span id="versionApp"></span>
+        </details>
       </div>
-      <button onclick="analyserStatsGrille()">Stats grille</button>
-    </div>
-
-    <!-- Ligne 2 : partie -->
-    <div class="toolbar-row">
-      <button id="btnValider" onclick="validerGrilleDepart()">
-        Valider grille
-      </button>
-
-      <button onclick="sauverPartie()">Save</button>
-
-
-      <button onclick="document.getElementById('fileLoader').click()">
-        Load
-      </button>
-
-      <button onclick="ouvrirImportHistorique()">
-        Import historique
-      </button>
-
-
-      <button onclick="effacerHistoriqueParties()">
-        Effacer historique
-      </button>
-
-      <button onclick="ouvrirHistoriqueModal()">
-        Historique
-      </button>
-
-      <button onclick="exporterHistoriqueCSV()">
-        Export CSV
-      </button>
-
-      <button onclick="quitterPartie()">Quit</button>
-
-      <input
-        type="file"
-        id="fileLoader"
-        accept=".json"
-        style="display:none"
-        onchange="chargerPartie(event)"
-      >
-
-
-
-      <span id="nomPartie" style="margin-left:15px; font-weight:bold;">
-        Partie : sudoku
-      </span>
-    </div>
-
-    <!-- Ligne 3 : outils -->
-    <div class="toolbar-row">
-
-
-
-
-
-
-
-      <button onclick="effacerBouton()">Effacer</button>
-
-      <button onclick="colorerSelectionBouton()">
-        Colorer cellules
-      </button>
-
-      <button onclick="effacerCouleurSelectionBouton()">
-        Effacer couleur
-      </button>
-    </div>
-
-    <!-- Ligne 4 : couleurs -->
-    <div class="toolbar-row">
-      <label>
-        Couleur candidats
-        <input
-          type="color"
-          value="#808080"
-          onchange="couleurCandidat=this.value;dessinerTout()"
-        >
-      </label>
-
-      <label>
-        Couleur cellules
-        <input
-          type="color"
-          value="#ffcccc"
-          onchange="couleurCellule=this.value"
-        >
-      </label>
-
-      <label>
-        Couleur sélection
-        <input
-          type="color"
-          value="#ffc8c8"
-          onchange="couleurSelection=this.value;dessinerTout()"
-        >
-      </label>
-    </div>
-
-    <!-- Ligne 5 : infos -->
-    <div class="toolbar-row">
-      <span id="infoMode" style="display:none; font-weight:bold;">
-        Mode Jeu
-      </span>
-
-      <span id="chronoJeu130">Temps de jeu : <strong id="timer">00:00</strong></span>
-      <span id="chronoTotal130">Temps total : <strong id="timerTotal">00:00</strong></span>
-    </div>
-
+    </details>
   </div>
-
-  <br>
-
+  <input type="file" id="fileLoader" accept=".json" hidden onchange="chargerPartie(event)">
+  <div class="infosJeu130">
+    <span id="infoMode" style="display:none">Mode Jeu</span>
+    <span id="chronoJeu130">Jeu : <strong id="timer">00:00</strong></span>
+    <span id="chronoTotal130">Total : <strong id="timerTotal">00:00</strong></span>
+    <button id="btnValider" onclick="validerGrilleDepart()">Valider grille</button>
+  </div>
   <div id="jeu">
     <canvas id="sudokuCanvas" tabindex="0"></canvas>
 
@@ -230,7 +171,7 @@
       <button id="chiffreClavier9" class="num" onclick="toucheBouton(9)">9</button>
 
       <button class="annuler" onclick="undo()" aria-label="Annuler" title="Undo">↶</button>
-      <button class="effacer" onclick="effacerBouton()" aria-label="Effacer">⌫</button>
+      <button class="effacer" onclick="effacerCelluleActive130()" aria-label="Effacer la cellule active">⌫</button>
       <button id="btnCandidatClavier" onclick="toggleModeCandidat()" aria-label="Mode candidats">✎</button>
     </div>
     <div id="commandesCandidats">
@@ -243,10 +184,26 @@
         Tous cands
       </button>
     </div>
+    <div class="outilsJeu130">
+      <div class="actionsSelection130">
+        <button id="multiSelection130" onclick="toggleSelectionMultiple130()" aria-pressed="false">Sélection multiple</button>
+        <button onclick="effacerBouton()">Effacer sélection</button>
+      </div>
+      <div class="palettes130">
+        <label>Cellules <input id="paletteCellule130" type="color" value="#ffcccc" onchange="couleurCellule=this.value" aria-label="Couleur des cellules"></label>
+        <label>Candidats <input id="paletteCandidat130" type="color" value="#808080" onchange="couleurCandidat=this.value==='#808080'?'grey':this.value;dessinerTout()" aria-label="Couleur des candidats"></label>
+        <label>Sélection <input id="paletteSelection130" type="color" value="#d43c35" onchange="couleurSelection=this.value;dessinerTout()" aria-label="Couleur du contour"></label>
+      </div>
+      <div class="actionsCouleurs130">
+        <button onclick="colorerSelectionBouton()">Colorer cellules</button>
+        <button onclick="effacerCouleurSelectionBouton('cellules')">Effacer couleur cellules</button>
+        <button onclick="effacerCouleurSelectionBouton('candidats')">Effacer couleur candidats</button>
+      </div>
+    </div>
     </div>
   </div>
 
-  <div id="zoneStats">
+  <div id="zoneStats" hidden>
     <pre id="statsJeu"></pre>
     <pre id="statsSolveur"></pre>
   </div>
@@ -268,7 +225,7 @@
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.3.0 TEST 4</p>
+        <p><strong>Version :</strong> 1.3.0 TEST 5</p>
 
         <h3>Principe</h3>
         <p>
@@ -290,7 +247,7 @@
           <li><strong>Tous cands</strong> : crée les candidats pour toute la grille.</li>
           <li><strong>Stats grille</strong> : analyse la grille et affiche son niveau et ses statistiques sans modifier la partie.</li>
           <li><strong>Undo</strong> : annule la dernière action.</li>
-          <li><strong>Effacer</strong> : efface les chiffres des cellules sélectionnées.</li>
+          <li><strong>⌫</strong> : efface la cellule active. <strong>Effacer sélection</strong> : efface chiffres et candidats des cellules sélectionnées, hors indices fixes.</li>
           <li><strong>Effacer Candidats</strong> : efface seulement les candidats.</li>
         </ul>
 
@@ -298,6 +255,7 @@
         <ul>
           <li>Clic : sélection d’une cellule.</li>
           <li>Glisser : sélection rectangulaire de plusieurs cellules.</li>
+          <li>Sélection multiple : toucher les cellules pour les ajouter ou les retirer, même si elles ne se touchent pas. Sur ordinateur, Maj + clic fonctionne aussi.</li>
           <li>Double clic / double tap : sélection des mêmes valeurs et candidats associés.</li>
         </ul>
 
@@ -317,14 +275,14 @@
   <script src="sudoku_history_import.js?v=130test4"></script>
   <script src="sudoku_history_ui.js?v=130test4"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=130test4"></script>
+  <script src="sudoku.js?v=130test5"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
 <iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
 </div>
 <script src="sudoku_ocr_integration.js?v=130test4"></script>
-<script src="navigation130.js?v=4"></script>
+<script src="navigation130.js?v=5"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);

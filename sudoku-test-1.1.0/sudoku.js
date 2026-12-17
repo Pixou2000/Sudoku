@@ -5,9 +5,9 @@ const canvas = document.getElementById("sudokuCanvas");
 const ctx = canvas.getContext("2d");
 const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
-    canvas.focus();
+    canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 4";
+const VERSION_APP = "v1.3.0 TEST 5";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -23,12 +23,16 @@ const VERSION_APP = "v1.3.0 TEST 4";
 //v1.0.6: Correction mineure sur affichage historique
 //v1.0.7: Verification solution unique avant de valider la grille de départ
 let tailleCell;
+let tailleGrille;
 
 // =====================================================
 // VARIABLES
 // =====================================================
 let caseSel = null;
 let selectedCells = new Set();
+let selectionMultiple130 = false;
+let selectionAvantGeste130 = null;
+let ajoutSelection130 = false;
 let drag = false;
 let tapTimer = null;
 
@@ -66,7 +70,7 @@ const VERSION_SAUVEGARDE = 1;
 let grilleCouleur = Array.from({ length: 9 }, () =>
     Array.from({ length: 9 }, () => [])
 );
-let couleurSelection = "rgba(255,200,200,0.5)";
+let couleurSelection = "#d43c35";
 let grilleFixe = Array.from({ length: 9 }, () => Array(9).fill(false));
 let modeCandidat = false;
 let grille = Array.from({ length: 9 }, () => Array(9).fill(0));
@@ -123,23 +127,30 @@ let lastTapCell = null;
 // INITIALISATION
 // =====================================================
 function ajusterCanvas() {
-    const marge = 40;
-    let largeurMax = window.innerWidth * 0.62;
-    let hauteurMax = window.innerHeight * 0.58;
-
-    let taille = Math.min(largeurMax, hauteurMax) - marge;
-    taille = window.innerWidth <= 760 ? Math.min(window.innerWidth - 16, 620) : Math.max(320, Math.min(taille, 620));
-    taille = Math.floor(taille);
-
-    canvas.width = taille;
-    canvas.height = taille;
-
-    tailleCell = taille / 9;
+    const largeur = Math.min(window.innerWidth - 16,1180);
+    const hauteur = window.visualViewport?.height || window.innerHeight;
+    const grand = window.innerWidth > 850;
+    // Réserver la place des quatre rangées de clavier en mode portrait.
+    const maxLargeur = grand ? largeur - 422 : largeur;
+    const maxHauteur = grand ? hauteur - 92 : hauteur - 265;
+    tailleGrille = Math.floor(Math.max(Math.min(220,maxLargeur),Math.min(maxLargeur,maxHauteur,620)));
+    const ratio = Math.max(1,window.devicePixelRatio || 1);
+    tailleCell = tailleGrille / 9;
+    canvas.style.width = tailleGrille + "px";
+    canvas.style.height = tailleGrille + "px";
+    const pixels = Math.round(tailleGrille * ratio);
+    if(canvas.width!==pixels) canvas.width=pixels;
+    if(canvas.height!==pixels) canvas.height=pixels;
+    ctx.setTransform(canvas.width/tailleGrille,0,0,canvas.height/tailleGrille,0,0);
 }
 
 ajusterCanvas();
 
 window.addEventListener("resize", () => {
+    ajusterCanvas();
+    dessinerTout();
+});
+window.visualViewport?.addEventListener("resize", () => {
     ajusterCanvas();
     dessinerTout();
 });
@@ -171,11 +182,10 @@ window.addEventListener("click", function (e) {
 // DESSIN
 // =====================================================
 function dessinerTout() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, tailleGrille, tailleGrille);
 
     dessinerCouleurs();
     dessinerSurlignage();
-    dessinerSelectionMultiple();
     dessinerGrille();
     dessinerCandidats();
     dessinerChiffres();
@@ -195,12 +205,12 @@ function dessinerGrille() {
 
         ctx.beginPath();
         ctx.moveTo(p, 0);
-        ctx.lineTo(p, canvas.height);
+        ctx.lineTo(p, tailleGrille);
         ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(0, p);
-        ctx.lineTo(canvas.width, p);
+        ctx.lineTo(tailleGrille, p);
         ctx.stroke();
     }
 
@@ -211,12 +221,12 @@ function dessinerGrille() {
 
         ctx.beginPath();
         ctx.moveTo(p, 0);
-        ctx.lineTo(p, canvas.height);
+        ctx.lineTo(p, tailleGrille);
         ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(0, p);
-        ctx.lineTo(canvas.width, p);
+        ctx.lineTo(tailleGrille, p);
         ctx.stroke();
     }
 }
@@ -228,8 +238,8 @@ function dessinerSurlignage() {
 
     ctx.fillStyle = "rgba(200,200,200,0.4)";
 
-    ctx.fillRect(0, l * tailleCell, canvas.width, tailleCell);
-    ctx.fillRect(c * tailleCell, 0, tailleCell, canvas.height);
+    ctx.fillRect(0, l * tailleCell, tailleGrille, tailleCell);
+    ctx.fillRect(c * tailleCell, 0, tailleCell, tailleGrille);
 
     let blocL = Math.floor(l / 3) * 3;
     let blocC = Math.floor(c / 3) * 3;
@@ -296,7 +306,7 @@ function dessinerCandidats() {
             // En ligne : espacement centré, adapté au nombre de candidats.
             const ordonnes = ligne ? liste.slice().sort((a,b)=>a.n-b.n) : liste;
             const pas = Math.min(tailleCell * 0.24, tailleCell * 0.91 / ordonnes.length);
-            ctx.font = ligne ? Math.max(8,Math.min(18,Math.floor(tailleCell * 0.34))) + "px 'Patrick Hand'" : "14px 'Patrick Hand'";
+            ctx.font = ligne ? Math.max(8,Math.min(18,Math.floor(tailleCell * 0.34))) + "px 'Patrick Hand'" : Math.max(9,Math.floor(tailleCell * 0.30)) + "px 'Patrick Hand'";
 
             ordonnes.forEach((cand,i) => {
                 const n = cand.n;
@@ -313,34 +323,34 @@ function dessinerCandidats() {
     }
 }
 
-function dessinerSelection() {
-    if (!caseSel) return;
-    ctx.strokeStyle = "red";
-    ctx.lineWidth = 3;
-
-    ctx.strokeRect(
-        caseSel.c * tailleCell,
-        caseSel.l * tailleCell,
-        tailleCell,
-        tailleCell
-    );
+function couleurContour130() {
+    // L'ancienne couleur par défaut était un fond rose translucide.
+    return couleurSelection === "rgba(255,200,200,0.5)" ? "#d43c35" : couleurSelection;
 }
 
-function dessinerSelectionMultiple() {
-    if (selectedCells.size <= 1) return;
-
-    ctx.fillStyle = couleurSelection;
-
-    selectedCells.forEach(key => {
-        let [l, c] = key.split("_").map(Number);
-
-        ctx.fillRect(
-            c * tailleCell,
-            l * tailleCell,
-            tailleCell,
-            tailleCell
-        );
-    });
+function dessinerSelection() {
+    const cellules = getCellsSelectionnees();
+    if (!cellules.length) return;
+    const ensemble = new Set(cellules.map(({l,c})=>keyCell(l,c)));
+    ctx.strokeStyle = couleurContour130();
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    const bord = (x1,y1,x2,y2) => {
+        // Ne pas couper les contours situés au bord du canvas.
+        const limite = v=>Math.max(1.5,Math.min(tailleGrille-1.5,v));
+        ctx.moveTo(limite(x1),limite(y1));
+        ctx.lineTo(limite(x2),limite(y2));
+    };
+    for (const {l,c} of cellules) {
+        const x=c*tailleCell,y=l*tailleCell,w=tailleCell;
+        if(!ensemble.has(keyCell(l-1,c))) bord(x,y,x+w,y);
+        if(!ensemble.has(keyCell(l+1,c))) bord(x,y+w,x+w,y+w);
+        if(!ensemble.has(keyCell(l,c-1))) bord(x,y,x,y+w);
+        if(!ensemble.has(keyCell(l,c+1))) bord(x+w,y,x+w,y+w);
+    }
+    ctx.stroke();
 }
 
 function dessinerCouleurs() {
@@ -439,13 +449,13 @@ function dessinerVictoire() {
     if (!partieGagnee) return;
 
     ctx.fillStyle = "rgba(120, 220, 120, 0.28)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, tailleGrille, tailleGrille);
 
     ctx.fillStyle = "rgba(0, 120, 0, 0.95)";
     ctx.font = "bold 56px Arial";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Gagné !", canvas.width / 2, canvas.height / 2);
+    ctx.fillText("Gagné !", tailleGrille / 2, tailleGrille / 2);
 }
 
 // =====================================================
@@ -455,7 +465,7 @@ function sauverPartie(){const data=construireDonneesSauvegarde();data.pileUndo=p
 function chargerPartie(event){const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{importer130(JSON.parse(reader.result));}catch(e){alert('Fichier de sauvegarde invalide : '+e.message);}finally{event.target.value='';}};reader.readAsText(file);}
 
 function afficherNomPartie() {
-    document.getElementById("nomPartie").textContent = "Partie : " + (grilleBibliotheque ? nomSauvegarde + " — " + texteNoteSudokuJS(grilleBibliotheque) : nomSauvegarde);
+    document.getElementById("nomPartie").textContent = (grilleBibliotheque ? nomSauvegarde + " — " + texteNoteSudokuJS(grilleBibliotheque) : nomSauvegarde);
 }
 
 function construireDonneesSauvegarde() {
@@ -523,8 +533,9 @@ function chargerAutosaveLocale(donnees = null) {
             debutTotal = null;
             candidatsMasques = data.candidatsMasques ?? false;
         couleurCandidat = data.couleurCandidat ?? "grey";
-        couleurSelection = data.couleurSelection ?? "rgba(255,200,200,0.5)";
+        couleurSelection = data.couleurSelection ?? "#d43c35";
         couleurCellule = data.couleurCellule ?? "#ffcccc";
+        synchroniserPalettes130();
 
         grilleBibliotheque = data.grilleBibliotheque ?? null;
             statsSolveur = data.statsSolveur ?? null;
@@ -543,6 +554,7 @@ function chargerAutosaveLocale(donnees = null) {
         definirNiveauPartie(grilleBibliotheque?.id ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
 
         selectedCells.clear();
+        reinitialiserSelection130();
         caseSel = null;
         pileUndo = Array.isArray(data.pileUndo) ? data.pileUndo : [];
         drag = false;
@@ -689,6 +701,7 @@ function nouvelleGrille() {
     modeCandidat = false;
     caseSel = null;
     selectedCells.clear();
+    reinitialiserSelection130();
     pileUndo = [];
 
     drag = false;
@@ -745,9 +758,7 @@ function effacerCands() {
     afficherStatsJeu();
 }
 
-function effacer() {
-
-    let cellules = getCellsSelectionnees();
+function effacer(cellules = getCellsSelectionnees()) {
 
     cellules.forEach(({ l, c }) => {
 
@@ -776,6 +787,11 @@ function effacerBouton() {
     effacer();
 }
 
+function effacerCelluleActive130() {
+    if (!caseSel) return;
+    sauverEtat();
+    effacer([caseSel]);
+}
 function effacerBoutonCands() {
     sauverEtat();
     effacerCands();
@@ -1049,6 +1065,7 @@ function validerGrilleDepart() {
     reinitialiserTimer();
     demarrerTimer();
     selectedCells.clear();
+    reinitialiserSelection130();
     candidatsMasques = false; afficherBoutonCandidats();
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
@@ -1112,6 +1129,10 @@ function mettreAJourChiffresCompletes130() {
         bouton.classList.toggle("complet130",complet);
         bouton.disabled = complet && !peutRetirerCandidatComplet130(n);
         bouton.title = complet ? n + " : 9 chiffres placés" : "";
+        // Garder la position du bouton ; afficher le chiffre seulement pour
+        // le retrait exceptionnel d'un ancien candidat encore présent.
+        bouton.textContent = complet && bouton.disabled ? "" : String(n);
+        bouton.setAttribute("aria-label",complet?n+" : complet":String(n));
     }
 }
 
@@ -1217,14 +1238,13 @@ function toucheBouton(n) {
 
 function toggleModeCandidat() {
     modeCandidat = !modeCandidat;
-    selectedCells.clear();
 
     mettreAJourClavier();
     dessinerTout();
 }
 
 function getCellsSelectionnees() {
-    if (selectedCells.size > 1) {
+    if (selectedCells.size > 0) {
         let cellules = [];
         selectedCells.forEach(key => {
             let [l, c] = key.split("_").map(Number);
@@ -1300,7 +1320,7 @@ function ajouterCouleurCellule(l, c, couleur) {
     }
 }
 
-function effacerCouleurSelection() {
+function effacerCouleurSelection(type = "toutes") {
     const cellules = getCellsSelectionnees();
     let aReinitialiseDesCouleursCandidat = false;
 
@@ -1308,10 +1328,10 @@ function effacerCouleurSelection() {
         if (grilleFixe[l][c]) return;
 
         // efface la couleur de la cellule
-        grilleCouleur[l][c] = [];
+        if (type !== "candidats") grilleCouleur[l][c] = [];
 
         // remet les candidats de la cellule à la couleur par défaut
-        grilleCand[l][c].forEach(cand => {
+        if (type !== "cellules") grilleCand[l][c].forEach(cand => {
             if (cand.c !== COULEUR_CANDIDAT_DEFAUT) {
                 cand.c = COULEUR_CANDIDAT_DEFAUT;
                 aReinitialiseDesCouleursCandidat = true;
@@ -1437,6 +1457,7 @@ function genererNouvellePartie(cellsToRemove = 45) {
     modeCandidat = false;
     caseSel = null;
     selectedCells.clear();
+    reinitialiserSelection130();
     pileUndo = [];
 
     drag = false;
@@ -1505,6 +1526,7 @@ function genererNouvellePartieNiveau(niveau, entree) {
     modeCandidat = false;
     caseSel = null;
     selectedCells.clear();
+    reinitialiserSelection130();
     pileUndo = [];
 
     drag = false;
@@ -1592,7 +1614,7 @@ function sauverEtat() {
         grille: JSON.parse(JSON.stringify(grille)),
         grilleCand: JSON.parse(JSON.stringify(grilleCand)),
         grilleCouleur: JSON.parse(JSON.stringify(grilleCouleur)),
-        caseSel: { ...caseSel },
+        caseSel: caseSel ? { ...caseSel } : null,
         selectedCells: Array.from(selectedCells),
         modeCandidat: modeCandidat
     };
@@ -1608,7 +1630,7 @@ function undo() {
     grille = etat.grille;
     grilleCand = etat.grilleCand;
     grilleCouleur = etat.grilleCouleur ?? grilleCouleur;
-    caseSel = etat.caseSel ?? caseSel;
+    caseSel = Number.isInteger(etat.caseSel?.l) && Number.isInteger(etat.caseSel?.c) ? etat.caseSel : null;
     selectedCells = new Set(etat.selectedCells ?? []);
     modeCandidat = etat.modeCandidat ?? modeCandidat;
 
@@ -1625,9 +1647,9 @@ function colorerSelectionBouton() {
     colorerSelection();
 }
 
-function effacerCouleurSelectionBouton() {
+function effacerCouleurSelectionBouton(type) {
     sauverEtat();
-    effacerCouleurSelection();
+    effacerCouleurSelection(type);
 }
 
 // =====================================================
@@ -1636,8 +1658,8 @@ function effacerCouleurSelectionBouton() {
 function celluleDepuisPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
 
-    const x = (clientX - rect.left) * canvas.width / rect.width;
-    const y = (clientY - rect.top) * canvas.height / rect.height;
+    const x = (clientX - rect.left) * tailleGrille / rect.width;
+    const y = (clientY - rect.top) * tailleGrille / rect.height;
 
     let c = Math.floor(x / tailleCell);
     let l = Math.floor(y / tailleCell);
@@ -1656,19 +1678,54 @@ function memeCellule(a, b) {
     return a && b && a.l === b.l && a.c === b.c;
 }
 
-function remplirRectangleSelection(cellA, cellB) {
-    selectedCells.clear();
-
-    const lMin = Math.min(cellA.l, cellB.l);
-    const lMax = Math.max(cellA.l, cellB.l);
-    const cMin = Math.min(cellA.c, cellB.c);
-    const cMax = Math.max(cellA.c, cellB.c);
-
-    for (let l = lMin; l <= lMax; l++) {
-        for (let c = cMin; c <= cMax; c++) {
-            selectedCells.add(keyCell(l, c));
-        }
+function selectionCourante130() {
+    return new Set(getCellsSelectionnees().map(({l,c})=>keyCell(l,c)));
+}
+function annulerGesteSelection130() {
+    clearTimeout(tapTimer); tapTimer=null; lastTapTime=0; lastTapCell=null;
+    drag=false; dragSelection=false; pointerStartCell=null;
+}
+function reinitialiserSelection130() {
+    selectionMultiple130=false;
+    const bouton=document.getElementById("multiSelection130");
+    if(bouton) bouton.setAttribute("aria-pressed","false");
+    annulerGesteSelection130();
+}
+function toggleSelectionMultiple130() {
+    annulerGesteSelection130();
+    selectionMultiple130=!selectionMultiple130;
+    document.getElementById("multiSelection130").setAttribute("aria-pressed",String(selectionMultiple130));
+    // La sélection existante est conservée jusqu'au prochain clic simple.
+    dessinerTout();
+}
+function remplirRectangleSelection(cellA, cellB, base = []) {
+    selectedCells = new Set(base);
+    for(let l=Math.min(cellA.l,cellB.l);l<=Math.max(cellA.l,cellB.l);l++)
+        for(let c=Math.min(cellA.c,cellB.c);c<=Math.max(cellA.c,cellB.c);c++)
+            selectedCells.add(keyCell(l,c));
+}
+function basculerCellule130(cell) {
+    selectedCells = new Set(selectionAvantGeste130);
+    const k=keyCell(cell.l,cell.c);
+    if(selectedCells.has(k)) {
+        selectedCells.delete(k);
+        const dernier=[...selectedCells].pop();
+        if(dernier) { const [l,c]=dernier.split("_").map(Number); caseSel={l,c}; }
+        else caseSel=null;
+    } else { selectedCells.add(k); caseSel=cell; }
+    dessinerTout();
+}
+function synchroniserPalettes130() {
+    for(const [id,val] of [["paletteCellule130",couleurCellule],["paletteCandidat130",couleurCandidat],["paletteSelection130",couleurContour130()]]) {
+        const e=document.getElementById(id);
+        if(e) e.value=/^#[0-9a-f]{6}$/i.test(val)?val:val==="grey"?"#808080":id==="paletteSelection130"?"#d43c35":"#ffcccc";
     }
+}
+function afficherZoneStats130(force=false) {
+    const zone=document.getElementById("zoneStats");
+    if(!zone)return;
+    zone.hidden=force?false:!zone.hidden;
+    if(!zone.hidden) zone.scrollIntoView?.({block:"nearest"});
 }
 
 function selectionnerToutesLesMemesValeurs(cell) {
@@ -1697,134 +1754,64 @@ function selectionnerToutesLesMemesValeurs(cell) {
 // EVENEMENTS POINTEUR (Mac + iPad)
 // =====================================================
 canvas.addEventListener("pointerdown", (e) => {
+    if (e.isPrimary === false || (e.button !== undefined && e.button !== 0)) return;
     e.preventDefault();
     focusGrille();
-
+    if(tapTimer) { clearTimeout(tapTimer); tapTimer=null; }
     drag = true;
     dragSelection = false;
-
-    const cell = celluleDepuisPoint(e.clientX, e.clientY);
-    pointerStartCell = cell;
-
+    pointerStartCell = celluleDepuisPoint(e.clientX,e.clientY);
+    ajoutSelection130 = selectionMultiple130 || e.shiftKey;
+    selectionAvantGeste130 = selectionCourante130();
     canvas.setPointerCapture(e.pointerId);
-
-    const key = keyCell(cell.l, cell.c);
-
-    if (e.shiftKey) {
-        if (selectedCells.has(key)) {
-            selectedCells.delete(key);
-        } else {
-            selectedCells.add(key);
-        }
-        dessinerTout();
-        return;
-    }
 });
 
 canvas.addEventListener("pointermove", (e) => {
-    if (!drag || !pointerStartCell) return;
-
+    if (!drag || !pointerStartCell || e.isPrimary === false) return;
     e.preventDefault();
-
-    const cell = celluleDepuisPoint(e.clientX, e.clientY);
-
-    if (!memeCellule(cell, pointerStartCell)) {
-        dragSelection = true;
-        remplirRectangleSelection(pointerStartCell, cell);
-        caseSel = cell;
+    const cell=celluleDepuisPoint(e.clientX,e.clientY);
+    if (dragSelection || !memeCellule(cell,pointerStartCell)) {
+        dragSelection=true;
+        remplirRectangleSelection(pointerStartCell,cell,ajoutSelection130?selectionAvantGeste130:[]);
+        caseSel=cell;
         dessinerTout();
     }
 });
 
 canvas.addEventListener("pointerup", (e) => {
-    if (!pointerStartCell) return;
-
+    if (!pointerStartCell || e.isPrimary === false) return;
     e.preventDefault();
-
-    const cell = celluleDepuisPoint(e.clientX, e.clientY);
-    const maintenant = Date.now();
-
-    const doubleTap =
-        parametres130.surlignerIdentiques &&
-        lastTapCell &&
-        memeCellule(cell, lastTapCell) &&
-        (maintenant - lastTapTime < 350);
-
-    // 1. Double tap : sélection des valeurs identiques si l’option est active.
-    if (doubleTap) {
-        if (tapTimer) {
-            clearTimeout(tapTimer);
-            tapTimer = null;
-        }
-
-        selectionnerToutesLesMemesValeurs(cell);
-
-        lastTapTime = 0;
-        lastTapCell = null;
-
-        drag = false;
-        dragSelection = false;
-        pointerStartCell = null;
-        return;
-    }
-
-    // 2. Drag sélection rectangle
+    const cell=celluleDepuisPoint(e.clientX,e.clientY);
+    const maintenant=Date.now();
+    const doubleTap=!ajoutSelection130 && !dragSelection && parametres130.surlignerIdentiques &&
+        memeCellule(cell,lastTapCell) && maintenant-lastTapTime<350 && grille[cell.l][cell.c]!==0;
     if (dragSelection) {
-        if (tapTimer) {
-            clearTimeout(tapTimer);
-            tapTimer = null;
-        }
-
-        remplirRectangleSelection(pointerStartCell, cell);
-        caseSel = cell;
-        dessinerTout();
-
-        lastTapTime = maintenant;
-        lastTapCell = cell;
-
-        drag = false;
-        dragSelection = false;
-        pointerStartCell = null;
-        return;
-    }
-
-    // 3. Clic simple
-    // - si on reclique sur la cellule active : désélection différée
-    // - sinon : sélection immédiate
-    if (caseSel && memeCellule(cell, caseSel)) {
-        if (tapTimer) clearTimeout(tapTimer);
-
-        const deselectionner = () => {
-            selectedCells.clear();
-            caseSel = null;
-            dessinerTout();
-            tapTimer = null;
-        };
-        if (parametres130.surlignerIdentiques) tapTimer = setTimeout(deselectionner,350);
-        else deselectionner();
+        remplirRectangleSelection(pointerStartCell,cell,ajoutSelection130?selectionAvantGeste130:[]);
+        caseSel=cell; dessinerTout();
+        lastTapTime=0; lastTapCell=null;
+    } else if (ajoutSelection130) {
+        basculerCellule130(cell);
+        lastTapTime=0; lastTapCell=null;
+    } else if(doubleTap) {
+        selectionnerToutesLesMemesValeurs(cell);
+        lastTapTime=0; lastTapCell=null;
     } else {
-        if (tapTimer) {
-            clearTimeout(tapTimer);
-            tapTimer = null;
+        const meme = memeCellule(cell,caseSel) && selectedCells.size<=1;
+        if(meme) {
+            const effacerSelection=()=>{selectedCells.clear();caseSel=null;dessinerTout();tapTimer=null;};
+            if(parametres130.surlignerIdentiques && grille[cell.l][cell.c]!==0)
+                tapTimer=setTimeout(effacerSelection,350);
+            else effacerSelection();
+        } else {
+            selectedCells.clear();caseSel=cell;dessinerTout();
         }
-
-        selectedCells.clear();
-        caseSel = cell;
-        dessinerTout();
+        lastTapTime=maintenant;lastTapCell=cell;
     }
-
-    lastTapTime = maintenant;
-    lastTapCell = cell;
-
-    drag = false;
-    dragSelection = false;
-    pointerStartCell = null;
+    drag=false;dragSelection=false;pointerStartCell=null;
 });
 
 canvas.addEventListener("pointercancel", () => {
-    drag = false;
-    dragSelection = false;
-    pointerStartCell = null;
+    annulerGesteSelection130();
 });
 
 // =====================================================
@@ -1845,8 +1832,8 @@ function toucheClavier(e) {
     }
 
     if (key === "Backspace" || key === "Delete" || key === "0") {
-        sauverEtat();
-        effacer();
+        e.preventDefault?.();
+        effacerCelluleActive130();
         return;
     }
 }
