@@ -1,5 +1,5 @@
 // =====================================================
-// IMPORT D'HISTORIQUE DEPUIS DES SAUVEGARDES JSON
+// IMPORT D'HISTORIQUE DEPUIS DES SAUVEGARDES JSON OU DES EXPORTS CSV
 // =====================================================
 
 function construireEntreeHistoriqueDepuisSauvegarde(data, nomFichier = "", dateFichier = null) {
@@ -67,8 +67,9 @@ function construireEntreeHistoriqueDepuisSauvegarde(data, nomFichier = "", dateF
     };
 }
 
-function existeDejaDansHistorique(entree) {
-    return historiqueParties.some(p =>
+// Les sauvegardes JSON contiennent des parties individuelles.
+function existeDejaDansHistorique(entree, parties = historiqueParties) {
+    return parties.some(p => p &&
         (p.codeGrille && entree.codeGrille ? p.codeGrille === entree.codeGrille && p.nom === entree.nom : p.nom === entree.nom) &&
         p.temps === entree.temps &&
         p.niveau === entree.niveau &&
@@ -76,72 +77,175 @@ function existeDejaDansHistorique(entree) {
     );
 }
 
-function importerHistoriqueDepuisFichiers(event) {
-    const fichiers = Array.from(event.target.files || []);
-    if (fichiers.length === 0) return;
+// CSV exporté par Sudoku : champs séparés par des points-virgules
+// (les versions anciennes n'ont ni code, ni temps total, ni note).
+// Le parseur respecte les guillemets doublés et les retours à la ligne.
+function lireLignesCSVHistorique130(texte) {
+    texte = String(texte).replace(/^\uFEFF/, "");
+    const premiere = texte.split(/\r?\n/, 1)[0];
+    const separateur = premiere.includes(";") ? ";" : ",";
+    const lignes = [];
+    let ligne = [], champ = "", cite = false, ferme = false;
+    const finChamp = () => { ligne.push(champ); champ = ""; ferme = false; };
+    const finLigne = () => {
+        finChamp();
+        if (ligne.some(v => v.trim() !== "")) lignes.push(ligne);
+        ligne = [];
+    };
+    for (let i=0;i<texte.length;i++) {
+        const c = texte[i];
+        if (cite) {
+            if (c === '"') {
+                if (texte[i+1] === '"') { champ += '"'; i++; }
+                else { cite = false; ferme = true; }
+            } else champ += c;
+        } else if (c === separateur) finChamp();
+        else if (c === "\n" || c === "\r") {
+            if (c === "\r" && texte[i+1] === "\n") i++;
+            finLigne();
+        } else if (ferme && /[ \t]/.test(c)) {
+            // Espaces éventuels après la fermeture d'un champ cité.
+        } else if (ferme) throw Error("CSV : champ mal délimité");
+        else if (c === '"') {
+            if (champ !== "") throw Error("CSV : guillemet inattendu");
+            cite = true;
+        } else champ += c;
+    }
+    if (cite) throw Error("CSV : guillemet non fermé");
+    if (ligne.length || champ !== "" || ferme) finLigne();
+    return lignes;
+}
 
-    let restants = fichiers.length;
-    let ajoutes = 0;
-    let ignores = 0;
-    let doublons = 0;
-    let erreurs = 0;
+function nombreCSVHistorique130(v) {
+    const s = String(v ?? "").trim();
+    if (!/^\d+(?:[.,]\d+)?$/.test(s)) return null;
+    const n = Number(s.replace(",","."));
+    return Number.isFinite(n) ? n : null;
+}
 
-    fichiers.forEach(file => {
+function construireEntreesHistoriqueCSV130(texte) {
+    const lignes = lireLignesCSVHistorique130(texte);
+    const entete = (lignes.shift() || []).map(x=>x.trim().toLowerCase());
+    if (!["date","nom","temps_secondes"].every(k=>entete.includes(k)) ||
+        new Set(entete).size !== entete.length)
+        throw Error("CSV d’historique non reconnu");
+    const index = new Map(entete.map((k,i)=>[k,i]));
+    const entrees = [];
+    let ignorees = 0;
+    for (const ligne of lignes) {
+        if (ligne.length !== entete.length) { ignorees++; continue; }
+        const get = k => index.has(k) ? ligne[index.get(k)].trim() || null : null;
+        const num = k => nombreCSVHistorique130(get(k));
+        const nom = get("nom"), date = get("date"), temps = num("temps_secondes");
+        if (!nom || !date || !Number.isFinite(Date.parse(date)) || temps === null) {
+            ignorees++; continue;
+        }
+        const note = num("note");
+        entrees.push({
+            id: "import_csv_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10),
+            date: new Date(date).toISOString(),
+            nom,
+            codeGrille: get("codegrille"),
+            typeNiveau: get("type_niveau"),
+            niveau: get("niveau"),
+            temps,
+            tempsTotal: num("temps_total_secondes"),
+            note: note !== null && note <= 10 ? note : null,
+            classe: get("classe"),
+            idBibliotheque: get("id_bibliotheque"),
+            nbGuess: num("nb_guess"),
+            premierGuess: num("premier_guess_secondes"),
+            chiffresPlaces: num("chiffres_places"),
+            undo: num("undo"),
+            effacements: num("effacements"),
+            niveauSolveur: get("niveau_solveur"),
+            guessSolveur: num("guess_solveur"),
+            logicLoopsSolveur: num("logic_loops_solveur"),
+            branchesSolveur: num("branches_solveur"),
+            sourceAnalyseSolveur: null
+        });
+    }
+    return {entrees, ignorees};
+}
+
+// Un CSV conserve la date exacte de chaque partie : deux tentatives ayant
+// le même nom et le même temps mais des dates différentes restent distinctes.
+function existeDejaHistoriqueCSV130(entree, parties = historiqueParties) {
+    const date = Date.parse(entree.date);
+    return parties.some(p => p && p.nom === entree.nom && p.temps === entree.temps &&
+        Date.parse(p.date) === date &&
+        (!p.codeGrille || !entree.codeGrille || p.codeGrille === entree.codeGrille));
+}
+
+function lireFichierHistorique130(file) {
+    if (typeof file.text === "function") return file.text();
+    return new Promise((resolve,reject)=>{
         const reader = new FileReader();
-
-        reader.onload = function (e) {
-            try {
-                const data = JSON.parse(e.target.result);
-
-                const dateFichier = file.lastModified
-                    ? new Date(file.lastModified).toISOString()
-                    : new Date().toISOString();
-
-                const entree = construireEntreeHistoriqueDepuisSauvegarde(
-                    data,
-                    file.name,
-                    dateFichier
-                );
-
-                if (!entree) {
-                    ignores += 1;
-                } else if (existeDejaDansHistorique(entree)) {
-                    doublons += 1;
-                } else {
-                    historiqueParties.push(entree);
-                    ajoutes += 1;
-                }
-            } catch (err) {
-                console.error("Erreur import fichier :", file.name, err);
-                erreurs += 1;
-            } finally {
-                restants -= 1;
-
-                if (restants === 0) {
-                    sauverHistoriqueParties();
-
-                    alert(
-                        "Import historique terminé\n\n" +
-                        "Ajoutées : " + ajoutes + "\n" +
-                        "Doublons ignorés : " + doublons + "\n" +
-                        "Fichiers ignorés : " + ignores + "\n" +
-                        "Erreurs : " + erreurs + "\n" +
-                        "Total historique : " + historiqueParties.length
-                    );
-
-                    event.target.value = "";
-                    if (typeof actualiserHistorique130 === "function") actualiserHistorique130();
-                }
-            }
-        };
-
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reader.onabort = () => reject(Error("Lecture du fichier impossible"));
         reader.readAsText(file);
     });
 }
 
+async function importerHistoriqueDepuisFichiers(event) {
+    const fichiers = Array.from(event.target.files || []);
+    if (!fichiers.length) return;
+    let ajoutes = 0, ignores = 0, lignesIgnorees = 0, doublons = 0, erreurs = 0;
+    const aImporter = [];
+    // Préparer avant de modifier l'historique existant.
+    for (const file of fichiers) {
+        try {
+            const texte = await lireFichierHistorique130(file);
+            const csv = /\.csv$/i.test(file.name || "") || file.type === "text/csv";
+            if (csv) {
+                const resultat = construireEntreesHistoriqueCSV130(texte);
+                lignesIgnorees += resultat.ignorees;
+                if (!resultat.entrees.length && !resultat.ignorees) ignores++;
+                for (const entree of resultat.entrees) aImporter.push({entree,csv:true});
+            } else {
+                const data = JSON.parse(String(texte).replace(/^\uFEFF/,""));
+                const dateFichier = file.lastModified ? new Date(file.lastModified).toISOString() : new Date().toISOString();
+                const entree = construireEntreeHistoriqueDepuisSauvegarde(data,file.name,dateFichier);
+                if (entree) aImporter.push({entree,csv:false});
+                else ignores++;
+            }
+        } catch (err) {
+            console.error("Erreur import fichier :",file.name,err);
+            erreurs++;
+        }
+    }
+    const fusion = historiqueParties.slice();
+    for (const {entree,csv} of aImporter) {
+        const existe = csv ? existeDejaHistoriqueCSV130(entree,fusion) : existeDejaDansHistorique(entree,fusion);
+        if (existe) doublons++;
+        else { fusion.push(entree); ajoutes++; }
+    }
+    try {
+        if (ajoutes) {
+            // Vérifier la réussite de la sauvegarde avant de confirmer l'import.
+            localStorage.setItem(CLE_HISTORIQUE_PARTIES,JSON.stringify(fusion));
+            // Garder les références d'objets existantes pour le recalcul en cours.
+            historiqueParties = fusion;
+        }
+        alert(
+            "Import historique terminé\n\n" +
+            "Ajoutées : " + ajoutes + "\n" +
+            "Doublons ignorés : " + doublons + "\n" +
+            "Lignes CSV ignorées : " + lignesIgnorees + "\n" +
+            "Fichiers ignorés : " + ignores + "\n" +
+            "Erreurs de fichier : " + erreurs + "\n" +
+            "Total historique : " + historiqueParties.length
+        );
+    } catch (err) {
+        console.error("Sauvegarde de l'import impossible",err);
+        alert("Impossible d’enregistrer l’historique importé. Aucun ajout n’a été enregistré.");
+    } finally {
+        event.target.value = "";
+        if (typeof actualiserHistorique130 === "function") actualiserHistorique130();
+    }
+}
+
 function ouvrirImportHistorique() {
     const input = document.getElementById("importHistorique");
-    if (input) {
-        input.click();
-    }
+    if (input) input.click();
 }

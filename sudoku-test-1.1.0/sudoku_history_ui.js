@@ -167,11 +167,11 @@ function ouvrirHistoriqueModal() {
         }
     };
     vueHistorique130.actualiser = actualiser;
+    bouton130(cadre,"Importer un historique (CSV ou JSON)",ouvrirImportHistorique);
     controlesHistorique130(cadre,actualiser);
     ajouterStatutNotesHistorique130(cadre);
     cadre.append(liste);
     const actions = elementHistorique130("div",null,cadre,"historiqueActions130");
-    bouton130(actions,"Importer des sauvegardes JSON",ouvrirImportHistorique);
     vueHistorique130.boutonExport = bouton130(actions,"Exporter l’historique CSV",exporterHistoriqueCSV);
     vueHistorique130.boutonExport.disabled = !!recalculNotesHistorique130;
     const effacer = bouton130(actions,"Effacer l’historique",()=>{effacerHistoriqueParties();actualiser();});
