@@ -4,7 +4,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Sudoku</title>
 
   <link rel="stylesheet" href="style-v130-test21.css">
@@ -54,7 +54,16 @@
     #clavier.mode-chiffre .num.complet130,#clavier.mode-candidat .num.complet130 {background:#e5e5e5;color:#888;border-color:#ccc;opacity:.65;cursor:default;}
     #contenu130 [hidden]{display:none!important;}
 
-    /* TEST 5 : page de jeu compacte, indépendante des pages d'accueil. */
+    /* TEST 5.4 : page de jeu compacte, indépendante des pages d'accueil. */
+    /* La zone sûre protège les commandes des barres système d'iOS,
+       y compris en paysage et quand l'application est installée. */
+    body {
+      margin:8px;
+      padding-top:env(safe-area-inset-top,0px);
+      padding-bottom:env(safe-area-inset-bottom,0px);
+      padding-left:env(safe-area-inset-left,0px);
+      padding-right:env(safe-area-inset-right,0px);
+    }
     #partie130 {max-width:1180px;margin:0 auto;text-align:center;}
     .enteteJeu130 {display:flex;align-items:center;gap:6px;min-height:44px;text-align:left;}
     .enteteJeu130 button,.enteteJeu130 summary {min-height:40px;box-sizing:border-box;cursor:pointer;}
@@ -71,7 +80,8 @@
     .infosJeu130 {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 16px;font-size:14px;font-variant-numeric:tabular-nums;margin:2px 0 6px;}
     #infoMode {display:none!important;}
     #jeu {display:flex;flex-direction:row;align-items:flex-start;justify-content:center;gap:12px;margin:0;}
-    #sudokuCanvas {flex:none;display:block;max-width:100%;outline:none;}
+    #sudokuCanvas {flex:none;display:block;max-width:100%;outline:none;touch-action:manipulation;}
+    #sudokuCanvas.selectionMultiple130 {touch-action:none;}
     #commandesJeu {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:stretch;gap:6px;width:min(410px,100%);flex:0 0 auto;}
     #clavier,#commandesCandidats {display:grid;gap:5px;grid-template-rows:repeat(4,48px);min-width:0;}
     #clavier {grid-template-columns:repeat(3,minmax(0,1fr));}
@@ -110,7 +120,7 @@
 
   <main id="navigation130">
 <h1>Sudoku</h1><div id="menu130"></div>
-<button id="version130" type="button">V1.3.0 TEST 5</button>
+<button id="version130" type="button">V1.3.0 TEST 5.4</button>
 </main>
 <main id="page130" hidden><button id="retourPage130" onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
 <div id="partie130" hidden>
@@ -225,7 +235,7 @@
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.3.0 TEST 5</p>
+        <p><strong>Version :</strong> 1.3.0 TEST 5.4</p>
 
         <h3>Principe</h3>
         <p>
@@ -254,9 +264,10 @@
         <h3>Sélection</h3>
         <ul>
           <li>Clic : sélection d’une cellule.</li>
-          <li>Glisser : sélection rectangulaire de plusieurs cellules.</li>
+          <li>Sur écran tactile, glisser fait défiler la page. Pour sélectionner une zone en glissant, activer Sélection multiple. Avec la souris, glisser sélectionne une zone directement.</li>
           <li>Sélection multiple : toucher les cellules pour les ajouter ou les retirer, même si elles ne se touchent pas. Sur ordinateur, Maj + clic fonctionne aussi.</li>
           <li>Double clic / double tap : sélection des mêmes valeurs et candidats associés.</li>
+          <li>En mode jeu, la sélection disparaît après la pose d’un chiffre, un effacement ou une action de coloration. La saisie de candidats conserve la sélection.</li>
         </ul>
 
         <h3>Sauvegarde</h3>
@@ -275,7 +286,7 @@
   <script src="sudoku_history_import.js?v=130test4"></script>
   <script src="sudoku_history_ui.js?v=130test4"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=130test5"></script>
+  <script src="sudoku.js?v=130test54"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>

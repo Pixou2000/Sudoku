@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 5";
+const VERSION_APP = "v1.3.0 TEST 5.4";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -119,6 +119,9 @@ function enregistrerParametres130(nouveaux) {
 
 // Variables pour Pointer Events
 let pointerStartCell = null;
+// En mode simple, un toucher qui se déplace est réservé au défilement natif.
+let pointDepartToucher130 = null;
+const seuilToucher130 = 8; // pixels CSS
 let dragSelection = false;
 let lastTapTime = 0;
 let lastTapCell = null;
@@ -127,7 +130,8 @@ let lastTapCell = null;
 // INITIALISATION
 // =====================================================
 function ajusterCanvas() {
-    const largeur = Math.min(window.innerWidth - 16,1180);
+    const largeurDisponible = document.getElementById("partie130")?.clientWidth || window.innerWidth - 16;
+    const largeur = Math.min(largeurDisponible,1180);
     const hauteur = window.visualViewport?.height || window.innerHeight;
     const grand = window.innerWidth > 850;
     // Réserver la place des quatre rangées de clavier en mode portrait.
@@ -440,6 +444,7 @@ function colorerSelection() {
         ajouterCouleurCellule(l, c, couleurCellule);
     });
 
+    viderSelectionApresAction130();
     dessinerTout();
 }
 
@@ -465,7 +470,17 @@ function sauverPartie(){const data=construireDonneesSauvegarde();data.pileUndo=p
 function chargerPartie(event){const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{importer130(JSON.parse(reader.result));}catch(e){alert('Fichier de sauvegarde invalide : '+e.message);}finally{event.target.value='';}};reader.readAsText(file);}
 
 function afficherNomPartie() {
-    document.getElementById("nomPartie").textContent = (grilleBibliotheque ? nomSauvegarde + " — " + texteNoteSudokuJS(grilleBibliotheque) : nomSauvegarde);
+    // Réduire uniquement le nom affiché des grilles de bibliothèque.
+    // Les noms enregistrés, les tentatives et l'identifiant restent inchangés.
+    let nomAffiche = nomSauvegarde;
+    const id = grilleBibliotheque?.id;
+    if (typeof id === "string" && id && nomAffiche.startsWith(id)) {
+        const suffixe = nomAffiche.slice(id.length).match(/^-(?:facile|moyen|difficile|expert)( \(\d+\))?$/i);
+        if (suffixe) nomAffiche = id + (suffixe[1] || "");
+    }
+    document.getElementById("nomPartie").textContent = grilleBibliotheque
+        ? nomAffiche + " — " + texteNoteSudokuJS(grilleBibliotheque)
+        : nomAffiche;
 }
 
 function construireDonneesSauvegarde() {
@@ -753,6 +768,7 @@ function effacerCands() {
 
     });
 
+    viderSelectionApresAction130();
     verifierGrille();
     dessinerTout();
     afficherStatsJeu();
@@ -777,12 +793,14 @@ function effacer(cellules = getCellsSelectionnees()) {
 
     });
 
+    viderSelectionApresAction130();
     verifierGrille();
     dessinerTout();
     afficherStatsJeu();
 }
 
 function effacerBouton() {
+    if (!getCellsSelectionnees().length) return;
     sauverEtat();
     effacer();
 }
@@ -793,6 +811,7 @@ function effacerCelluleActive130() {
     effacer([caseSel]);
 }
 function effacerBoutonCands() {
+    if (!getCellsSelectionnees().length) return;
     sauverEtat();
     effacerCands();
 }
@@ -1221,6 +1240,7 @@ function touche(n) {
             if (statsJeu) statsJeu.chiffres_places += 1;
 
             if (parametres130.effacementAuto) supprimerCandidatAutour(caseSel.l, caseSel.c, n);
+            viderSelectionApresAction130();
         }
 
         verifierGrille();
@@ -1231,7 +1251,7 @@ function touche(n) {
 }
 
 function toucheBouton(n) {
-    if (partieGagnee || chiffreBloque130(n)) return;
+    if (partieGagnee || chiffreBloque130(n) || !getCellsSelectionnees().length) return;
     sauverEtat();
     touche(n);
 }
@@ -1343,6 +1363,7 @@ function effacerCouleurSelection(type = "toutes") {
         guessActif = false;
     }
 
+    viderSelectionApresAction130();
     dessinerTout();
     afficherStatsJeu();
 }
@@ -1643,11 +1664,13 @@ function undo() {
 }
 
 function colorerSelectionBouton() {
+    if (!getCellsSelectionnees().length) return;
     sauverEtat();
     colorerSelection();
 }
 
 function effacerCouleurSelectionBouton(type) {
+    if (!getCellsSelectionnees().length) return;
     sauverEtat();
     effacerCouleurSelection(type);
 }
@@ -1683,10 +1706,18 @@ function selectionCourante130() {
 }
 function annulerGesteSelection130() {
     clearTimeout(tapTimer); tapTimer=null; lastTapTime=0; lastTapCell=null;
-    drag=false; dragSelection=false; pointerStartCell=null;
+    drag=false; dragSelection=false; pointerStartCell=null; pointDepartToucher130=null;
+}
+function viderSelectionApresAction130() {
+    // Montrer le résultat de l’action sans le contour ni le surlignage de zone.
+    // Conserver le mode de sélection multiple pour les actions suivantes.
+    annulerGesteSelection130();
+    selectedCells.clear();
+    caseSel=null;
 }
 function reinitialiserSelection130() {
     selectionMultiple130=false;
+    canvas.classList.toggle("selectionMultiple130",false);
     const bouton=document.getElementById("multiSelection130");
     if(bouton) bouton.setAttribute("aria-pressed","false");
     annulerGesteSelection130();
@@ -1694,6 +1725,7 @@ function reinitialiserSelection130() {
 function toggleSelectionMultiple130() {
     annulerGesteSelection130();
     selectionMultiple130=!selectionMultiple130;
+    canvas.classList.toggle("selectionMultiple130",selectionMultiple130);
     document.getElementById("multiSelection130").setAttribute("aria-pressed",String(selectionMultiple130));
     // La sélection existante est conservée jusqu'au prochain clic simple.
     dessinerTout();
@@ -1755,19 +1787,29 @@ function selectionnerToutesLesMemesValeurs(cell) {
 // =====================================================
 canvas.addEventListener("pointerdown", (e) => {
     if (e.isPrimary === false || (e.button !== undefined && e.button !== 0)) return;
-    e.preventDefault();
-    focusGrille();
+    const toucherSimple = e.pointerType === "touch" && !selectionMultiple130;
+    pointDepartToucher130 = toucherSimple ? {x:e.clientX,y:e.clientY} : null;
+    // Ne pas empêcher le navigateur de défiler en mode tactile simple.
+    if (!toucherSimple) {
+        e.preventDefault();
+        focusGrille();
+    }
     if(tapTimer) { clearTimeout(tapTimer); tapTimer=null; }
     drag = true;
     dragSelection = false;
     pointerStartCell = celluleDepuisPoint(e.clientX,e.clientY);
     ajoutSelection130 = selectionMultiple130 || e.shiftKey;
     selectionAvantGeste130 = selectionCourante130();
-    canvas.setPointerCapture(e.pointerId);
+    if (!toucherSimple) canvas.setPointerCapture(e.pointerId);
 });
 
 canvas.addEventListener("pointermove", (e) => {
     if (!drag || !pointerStartCell || e.isPrimary === false) return;
+    if (pointDepartToucher130) {
+        if (Math.hypot(e.clientX-pointDepartToucher130.x,e.clientY-pointDepartToucher130.y)>seuilToucher130)
+            annulerGesteSelection130();
+        return;
+    }
     e.preventDefault();
     const cell=celluleDepuisPoint(e.clientX,e.clientY);
     if (dragSelection || !memeCellule(cell,pointerStartCell)) {
@@ -1780,8 +1822,15 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerup", (e) => {
     if (!pointerStartCell || e.isPrimary === false) return;
+    if (pointDepartToucher130 && Math.hypot(e.clientX-pointDepartToucher130.x,e.clientY-pointDepartToucher130.y)>seuilToucher130) {
+        annulerGesteSelection130();
+        return;
+    }
     e.preventDefault();
-    const cell=celluleDepuisPoint(e.clientX,e.clientY);
+    // Un toucher bref sélectionne sa cellule de départ, même si le doigt
+    // a légèrement bougé. Aucun aperçu de sélection pendant le défilement.
+    const cell=pointDepartToucher130 ? pointerStartCell : celluleDepuisPoint(e.clientX,e.clientY);
+    if (pointDepartToucher130) focusGrille();
     const maintenant=Date.now();
     const doubleTap=!ajoutSelection130 && !dragSelection && parametres130.surlignerIdentiques &&
         memeCellule(cell,lastTapCell) && maintenant-lastTapTime<350 && grille[cell.l][cell.c]!==0;
@@ -1807,7 +1856,7 @@ canvas.addEventListener("pointerup", (e) => {
         }
         lastTapTime=maintenant;lastTapCell=cell;
     }
-    drag=false;dragSelection=false;pointerStartCell=null;
+    drag=false;dragSelection=false;pointerStartCell=null;pointDepartToucher130=null;
 });
 
 canvas.addEventListener("pointercancel", () => {
