@@ -54,7 +54,7 @@
     #clavier.mode-chiffre .num.complet130,#clavier.mode-candidat .num.complet130 {background:#e5e5e5;color:#888;border-color:#ccc;opacity:.65;cursor:default;}
     #contenu130 [hidden]{display:none!important;}
 
-    /* TEST 6 : page de jeu compacte, indépendante des pages d'accueil. */
+    /* TEST 6.3 : page de jeu compacte, indépendante des pages d'accueil. */
     /* La zone sûre protège les commandes des barres système d'iOS,
        y compris en paysage et quand l'application est installée. */
     body {
@@ -99,6 +99,19 @@
     .palettes130 input[type=color] {width:30px;height:30px;padding:1px;border:0;background:transparent;cursor:pointer;flex:none;}
     #zoneStats {margin-top:8px;}
     #zoneStats pre {max-width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;}
+    #analyseComparative130 {flex:0 1 460px;min-width:0;max-width:100%;display:grid;gap:6px;text-align:left;}
+    #statsSolveur {box-sizing:border-box;min-width:0;width:100%;line-height:1.35;}
+    #statsSolveur h3 {font-size:16px;margin:2px 0 8px;}
+    #statsSolveur p {margin:5px 0;}
+    #statsSolveur table {border-collapse:collapse;width:100%;margin:8px 0;}
+    #statsSolveur th,#statsSolveur td {padding:6px 2px;border-bottom:1px solid #ddd;text-align:left;font-size:13px;}
+    #statsSolveur th:not(:first-child),#statsSolveur td:not(:first-child) {text-align:center;font-variant-numeric:tabular-nums;}
+    #statsSolveur td:not(:first-child) {white-space:nowrap;}
+    #statsSolveur th .phasesAnalyse130 {display:block;font-weight:normal;font-size:11px;line-height:1.2;color:#555;margin-top:3px;}
+    #statsSolveur h4 {font-size:14px;margin:12px 0 5px;}
+    #statsSolveur .noteAnalyse130 {font-size:12px;color:#555;}
+    #statutAnalyse130 {margin:0;color:#915516;font-size:13px;}
+    #actualiserAnalyse130 {min-height:40px;}
     @media(max-width:850px) {
       #jeu {flex-direction:column;align-items:center;gap:6px;}
       #commandesJeu {width:min(100%,620px);}
@@ -120,7 +133,7 @@
 
   <main id="navigation130">
 <h1>Sudoku</h1><div id="menu130"></div>
-<button id="version130" type="button">V1.3.0 TEST 6</button>
+<button id="version130" type="button">V1.3.0 TEST 6.3</button>
 </main>
 <main id="page130" hidden><button id="retourPage130" onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
 <div id="partie130" hidden>
@@ -135,7 +148,6 @@
         <button onclick="copierLienGrille()">Copier le lien</button>
         <button onclick="afficherCodeGrille()">Code de la grille</button>
         <button onclick="sauverPartie()">Exporter la partie (JSON)</button>
-        <button onclick="analyserStatsGrille();afficherZoneStats130(true)">Analyser la grille</button>
         <button onclick="afficherZoneStats130()">Statistiques de la partie</button>
         <button onclick="ouvrirAide()">Aide</button>
         <details><summary>Développement</summary>
@@ -215,7 +227,11 @@
 
   <div id="zoneStats" hidden>
     <pre id="statsJeu"></pre>
-    <pre id="statsSolveur"></pre>
+    <div id="analyseComparative130">
+      <section id="statsSolveur"></section>
+      <p id="statutAnalyse130" role="status" hidden></p>
+      <button id="actualiserAnalyse130" onclick="actualiserAnalyse130()">Actualiser l’analyse</button>
+    </div>
   </div>
 
   </div>
@@ -235,7 +251,7 @@
       </div>
 
       <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.3.0 TEST 6</p>
+        <p><strong>Version :</strong> 1.3.0 TEST 6.3</p>
 
         <h3>Principe</h3>
         <p>
@@ -255,7 +271,7 @@
           <li><strong>Masquer / Afficher candidats</strong> : masque ou affiche les candidats sans les effacer. Le crayon du clavier change le mode de saisie.</li>
           <li><strong>Cands sélection</strong> : crée les candidats pour les cellules sélectionnées.</li>
           <li><strong>Tous cands</strong> : crée les candidats pour toute la grille.</li>
-          <li><strong>Stats grille</strong> : analyse la grille et affiche son niveau et ses statistiques sans modifier la partie.</li>
+          <li><strong>Statistiques de la partie</strong> : affiche les statistiques du joueur, l’analyse initiale et celle de la position actuelle, sans modifier la partie.</li>
           <li><strong>Undo</strong> : annule la dernière action.</li>
           <li><strong>⌫</strong> : efface la cellule active. <strong>Effacer sélection</strong> : efface chiffres et candidats des cellules sélectionnées, hors indices fixes.</li>
           <li><strong>Effacer Candidats</strong> : efface seulement les candidats.</li>
@@ -286,7 +302,7 @@
   <script src="sudoku_history_import.js?v=130test6"></script>
   <script src="sudoku_history_ui.js?v=130test6"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=130test6"></script>
+  <script src="sudoku.js?v=130test63"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>

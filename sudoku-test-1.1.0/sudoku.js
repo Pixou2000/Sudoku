@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 6";
+const VERSION_APP = "v1.3.0 TEST 6.3";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -55,6 +55,7 @@ let tempsTotal = 0;
 let actifMs = 0;
 
 let statsSolveur = null;
+let statsPosition130 = null; // Analyse à la demande : jamais enregistrée dans l'historique.
 let grilleBibliotheque = null;
 const chargementBibliotheque = new Map();
 let selectionBibliothequeEnCours = false;
@@ -197,6 +198,7 @@ function dessinerTout() {
 
     dessinerVictoire();
     mettreAJourChiffresCompletes130();
+    actualiserStatutAnalyse130();
     if (typeof planifierSauvegarde130 === "function") planifierSauvegarde130();
 }
 
@@ -554,6 +556,7 @@ function chargerAutosaveLocale(donnees = null) {
 
         grilleBibliotheque = data.grilleBibliotheque ?? null;
             statsSolveur = data.statsSolveur ?? null;
+        statsPosition130 = null;
         statsJeu = {
             ...creerStatsJeuParDefaut(),
             ...(data.statsJeu ?? {})
@@ -740,6 +743,7 @@ function nouvelleGrille() {
     reinitialiserInfosHistoriquePartie();
 
     statsSolveur = null;
+    statsPosition130 = null;
     afficherStatsSolveur();
 
     mettreAJourClavier();
@@ -1091,6 +1095,7 @@ function validerGrilleDepart() {
 
     const analyse = resoudreSudokuJS(grille);
     statsSolveur = analyse.success ? analyse.stats : null;
+    statsPosition130 = null;
     const note = noterSudokuJS(statsSolveur);
     grilleBibliotheque = note ? {id:null, classe:note.classe, note:note.note} : null;
     afficherNomPartie();
@@ -1379,37 +1384,112 @@ function couleurTransparente(hex, alpha = 0.35) {
     return `rgba(${r},${g},${b},${alpha})`;
 }
 
+function clePositionAnalyse130() {
+    return mode === "jeu" ? grilleInitialeAnalyse130().flat().join("")+"|"+grille.flat().join("") : null;
+}
+function grilleInitialeAnalyse130() {
+    return grille.map((r,l)=>r.map((v,c)=>grilleFixe[l][c]?v:0));
+}
+function noteInitialeAnalyse130() {
+    return Number.isFinite(grilleBibliotheque?.note) ? grilleBibliotheque : noterSudokuJS(statsSolveur);
+}
+function analyserPositionActuelle130() {
+    const cle = clePositionAnalyse130();
+    if (!cle) { statsPosition130=null; return; }
+    if (statsPosition130?.cle === cle) return;
+    if (grille.some((r,l)=>r.some((n,c)=>n&&!estValidePlacementDansGrille(grille,l,c,n)))) {
+        statsPosition130={cle,stats:null,note:null,erreur:"La position actuelle contient des contradictions."};
+        return;
+    }
+    // Ne jamais utiliser les candidats annotés par le joueur ni la solution.
+    // Les candidats possibles sont recalculés à partir des chiffres en place.
+    try {
+        if (statsSolveur && grille.flat().join("") === grilleInitialeAnalyse130().flat().join("")) {
+            statsPosition130={cle,stats:statsSolveur,note:noteInitialeAnalyse130(),erreur:null};
+        } else {
+            const resultat=resoudreSudokuJS(grille.map(r=>r.slice()));
+            statsPosition130=resultat.success
+                ? {cle,stats:resultat.stats,note:noterSudokuJS(resultat.stats),erreur:null}
+                : {cle,stats:null,note:null,erreur:"Aucune solution trouvée pour la position actuelle."};
+        }
+    } catch (e) {
+        console.warn("Analyse de la position indisponible",e);
+        statsPosition130={cle,stats:null,note:null,erreur:"Analyse de la position actuelle indisponible."};
+    }
+}
+function actualiserStatutAnalyse130() {
+    const zone=document.getElementById("zoneStats"), statut=document.getElementById("statutAnalyse130");
+    if (!zone || zone.hidden || !statut) return;
+    const modifiee=mode==="jeu" && statsPosition130 && statsPosition130.cle!==clePositionAnalyse130();
+    statut.hidden=!modifiee;
+    statut.textContent=modifiee?"Position modifiée : les résultats actuels sont ceux de la dernière analyse.":"";
+}
 function afficherStatsSolveur() {
     const zone = document.getElementById("statsSolveur");
     if (!zone) return;
-
-    if (!statsSolveur) {
-        zone.textContent = "";
-        return;
+    zone.replaceChildren();
+    if (!statsSolveur && !statsPosition130) return;
+    const creer=(tag,texte,parent=zone)=>{
+        const e=document.createElement(tag);
+        if(texte!==undefined)e.textContent=texte;
+        parent.append(e);
+        return e;
+    };
+    const position=mode==="jeu"?statsPosition130:null;
+    const actuel=position?.stats;
+    const format=n=>Number.isFinite(n)?String(n):"—";
+    const duo=(x,y)=>format(x)+" / "+format(y);
+    creer("h3","Analyse de la grille");
+    creer("p","Difficulté initiale : "+texteNoteSudokuJS(noteInitialeAnalyse130()));
+    if (mode==="jeu") {
+        creer("p","Difficulté restante : "+(position?.note?texteNoteSudokuJS(position.note):"Non évaluée"));
+        if(position?.erreur) creer("p",position.erreur);
     }
-
-    zone.textContent =
-        "Niveau : " + texteNoteSudokuJS(grilleBibliotheque || noterSudokuJS(statsSolveur)) + "\n" +
-        "\n" +
-        "Singles : " + statsSolveur.single + "\n" +
-        "Hidden singles : " + statsSolveur.hidden_single + "\n" +
-        "Locked candidates : " + statsSolveur.locked + "\n" +
-        "Naked pairs : " + statsSolveur.pair + "\n" +
-        "Hidden pairs : " + statsSolveur.hidden_pair + "\n" +
-        "X-Wing : " + (statsSolveur.x_wing ?? "—") + "\n" +
-        "XY-Wing : " + (statsSolveur.xy_wing ?? "—") + "\n" +
-        "Swordfish : " + (statsSolveur.swordfish ?? "—") + "\n" +
-        "XYZ-Wing : " + (statsSolveur.xyz_wing ?? "—") + "\n" +
-        "Simple Coloring : " + (statsSolveur.simple_coloring ?? "—") + "\n" +
-        "Naked triples : " + (statsSolveur.naked_triple ?? "—") + "\n" +
-        "Hidden triples : " + (statsSolveur.hidden_triple ?? "—") + "\n" +
-        "Naked quads : " + (statsSolveur.naked_quad ?? "—") + "\n" +
-        "Hidden quads : " + (statsSolveur.hidden_quad ?? "—") + "\n" +
-        "Backtrack calls : " + statsSolveur.backtrack_calls + "\n" +
-        "Branches testées : " + statsSolveur.branches_tested + "\n" +
-        "Guesses : " + statsSolveur.guess + "\n" +
-        "Logic loops : " + statsSolveur.logic_loops + "\n" +
-        "Total : " + statsSolveur.iterations_total + texteAnalyseLogiqueJS(statsSolveur);
+    const table=creer("table");
+    const tr=creer("tr",undefined,creer("thead",undefined,table));
+    creer("th","Technique",tr).scope="col";
+    const entete=libelle=>{
+        const th=creer("th",undefined,tr);
+        th.scope="col";
+        creer("strong",libelle,th);
+        creer("span","Phase logique / Phase avec guess",th).className="phasesAnalyse130";
+    };
+    entete("Initiale");
+    if (mode==="jeu") entete("Actuelle");
+    // Les compteurs de la phase logique sont ceux d'avant la première hypothèse.
+    // Les compteurs suivants incluent toutes les branches parcourues.
+    const phases=(stats,k)=>{
+        const logique=stats?.analyse_logique?.techniques?.[k];
+        const total=stats?.[k];
+        const apres=stats?.analyse_logique?.backtracking?.[k];
+        return [logique,Number.isFinite(apres)?apres:
+            Number.isFinite(logique)&&Number.isFinite(total)?total-logique:undefined];
+    };
+    const corps=creer("tbody",undefined,table);
+    let lignes=0;
+    for (const [k,label] of TECHNIQUES_ANALYSE_JS) {
+        const x=phases(statsSolveur,k),y=phases(actuel,k);
+        if (![...x,...y].some(n=>n>0)) continue;
+        const r=creer("tr",undefined,corps);
+        creer("td",label,r);
+        creer("td",duo(...x),r);
+        if (mode==="jeu") creer("td",duo(...y),r);
+        lignes++;
+    }
+    if(!lignes) {
+        const r=creer("tr",undefined,corps);
+        creer("td",statsSolveur||actuel?"Aucune technique utilisée":"Analyse indisponible",r).colSpan=mode==="jeu"?3:2;
+    }
+    const initial=statsSolveur?.analyse_logique, courant=actuel?.analyse_logique;
+    creer("h4",mode==="jeu"?"Bilan initial / actuel":"Bilan initial");
+    const ligne=(libelle,x,y)=>creer("p",libelle+" : "+(mode==="jeu"?duo(x,y):format(x)));
+    ligne("Cases à résoudre",initial?initial.resolues+initial.restantes:null,courant?courant.resolues+courant.restantes:null);
+    ligne("Résolues en phase logique",initial?.resolues,courant?.resolues);
+    ligne("Restantes après phase logique",initial?.restantes,courant?.restantes);
+    ligne("Hypothèses (guesses)",statsSolveur?.guess,actuel?.guess);
+    const precision=creer("p","La phase avec guess comprend aussi les branches infructueuses.");
+    precision.className="noteAnalyse130";
+    actualiserStatutAnalyse130();
 }
 
 function resoudreGrille() {
@@ -1423,7 +1503,8 @@ function resoudreGrille() {
     sauverEtat();
 
     grille = resultat.solution.map(ligne => ligne.slice());
-    statsSolveur = resultat.stats;
+    // L’analyse initiale ne doit pas être remplacée par une résolution en cours de jeu.
+    if (mode !== "jeu") statsSolveur = resultat.stats;
 
    for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
@@ -1441,7 +1522,7 @@ function analyserStatsGrille() {
     const depart = mode === "jeu" ? grille.map((r,l)=>r.map((v,c)=>grilleFixe[l][c]?v:0)) : grille;
     const resultat = resoudreSudokuJS(depart);
 
-    statsSolveur = resultat.stats;
+    statsSolveur = resultat.success ? resultat.stats : null;
     afficherStatsSolveur();
 
     if (!resultat.success) {
@@ -1506,6 +1587,7 @@ function genererNouvellePartie(cellsToRemove = 45) {
     );
 
     statsSolveur = null;
+    statsPosition130 = null;
     afficherStatsSolveur();
 
     window.solutionCourante = solution;
@@ -1573,6 +1655,7 @@ function genererNouvellePartieNiveau(niveau, entree) {
     );
 
     statsSolveur = entree ? entree.stats : null;
+    statsPosition130 = null;
     afficherStatsSolveur();
 
     window.solutionCourante = solution;
@@ -1753,11 +1836,23 @@ function synchroniserPalettes130() {
         if(e) e.value=/^#[0-9a-f]{6}$/i.test(val)?val:val==="grey"?"#808080":id==="paletteSelection130"?"#d43c35":"#ffcccc";
     }
 }
+function actualiserAnalyse130() {
+    // Réutiliser l'analyse initiale si elle contient les statistiques détaillées
+    // et recalculer la position uniquement lorsque les chiffres ont changé.
+    if (mode !== "jeu" || !statsSolveur?.analyse_logique?.techniques) analyserStatsGrille();
+    analyserPositionActuelle130();
+    afficherStatsJeu();
+    afficherStatsSolveur();
+    actualiserStatutAnalyse130();
+}
 function afficherZoneStats130(force=false) {
     const zone=document.getElementById("zoneStats");
     if(!zone)return;
     zone.hidden=force?false:!zone.hidden;
-    if(!zone.hidden) zone.scrollIntoView?.({block:"nearest"});
+    if (!zone.hidden) {
+        actualiserAnalyse130();
+        zone.scrollIntoView?.({block:"nearest"});
+    }
 }
 
 function selectionnerToutesLesMemesValeurs(cell) {
