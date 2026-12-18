@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 7";
+const VERSION_APP = "v1.3.0 TEST 7.1";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -156,9 +156,9 @@ let lastTapCell = null;
 // =====================================================
 // INITIALISATION
 // =====================================================
-function ajusterCanvas() {
+function ajusterCanvas(limiteLargeur=Infinity) {
     const largeurDisponible = document.getElementById("partie130")?.clientWidth || window.innerWidth - 16;
-    const largeur = Math.min(largeurDisponible,1180);
+    const largeur = Math.min(largeurDisponible,1180,limiteLargeur);
     const hauteur = window.visualViewport?.height || window.innerHeight;
     const grand = window.innerWidth > 850;
     // Réserver la place des quatre rangées de clavier en mode portrait.
@@ -175,16 +175,127 @@ function ajusterCanvas() {
     ctx.setTransform(canvas.width/tailleGrille,0,0,canvas.height/tailleGrille,0,0);
 }
 
+// Le défilement dédié ne concerne que l'iPhone, pas l'iPad ni le Mac.
+function telephoneSelection130() {
+    return /iPhone|iPod/i.test(navigator.userAgent || "") ||
+        (navigator.maxTouchPoints > 0 && window.matchMedia?.("(pointer: coarse)").matches &&
+            Math.min(window.screen?.width || Infinity,window.screen?.height || Infinity)<600);
+}
+const zoneDefilement130 = document.getElementById("partie130");
+const railDefilement130 = document.getElementById("railDefilement130");
+const curseurDefilement130 = document.getElementById("curseurDefilement130");
+let priseRail130=null, signatureRail130="", attenteRail130=false;
+function maximumDefilement130() {
+    return Math.max(0,(zoneDefilement130.scrollHeight||0)-(zoneDefilement130.clientHeight||0));
+}
+function geometrieRail130() {
+    const rect=railDefilement130.getBoundingClientRect();
+    const hauteur=rect.height||0;
+    const maximum=maximumDefilement130();
+    const taille=Math.min(hauteur,Math.max(36,hauteur*(zoneDefilement130.clientHeight||0)/Math.max(1,zoneDefilement130.scrollHeight||0)));
+    const trajet=Math.max(0,hauteur-taille);
+    const position=maximum?trajet*(zoneDefilement130.scrollTop||0)/maximum:0;
+    return {rect,maximum,taille,trajet,position};
+}
+function dessinerRail130() {
+    if(!railDefilement130 || railDefilement130.hidden)return;
+    const {maximum,taille,position}=geometrieRail130();
+    curseurDefilement130.style.height=taille+"px";
+    curseurDefilement130.style.top=position+"px";
+    railDefilement130.setAttribute("aria-valuenow",String(maximum?Math.round(100*(zoneDefilement130.scrollTop||0)/maximum):0));
+}
+function signatureDisposition130() {
+    return [window.innerWidth,window.visualViewport?.height||window.innerHeight,
+        zoneDefilement130.hidden,zoneDefilement130.clientWidth,zoneDefilement130.clientHeight,
+        zoneDefilement130.scrollHeight].join("/");
+}
+function actualiserDispositionRail130() {
+    const actif=telephoneSelection130()&&!zoneDefilement130.hidden;
+    document.documentElement?.classList.toggle("pageJeuTelephone130",actif);
+    zoneDefilement130.classList.toggle("jeuTelephone130",actif);
+    if(!actif) {
+        zoneDefilement130.classList.remove("railVisible130");
+        railDefilement130.hidden=true;priseRail130=null;
+        ajusterCanvas();
+        signatureRail130=signatureDisposition130();
+        return;
+    }
+    const hauteur=(window.visualViewport?.height||window.innerHeight)+"px";
+    zoneDefilement130.style.setProperty?.("--hauteurVue130",hauteur);
+    railDefilement130.style.setProperty?.("--hauteurVue130",hauteur);
+    const ancien=zoneDefilement130.scrollTop||0;
+    zoneDefilement130.classList.remove("railVisible130");
+    ajusterCanvas();
+    let visible=maximumDefilement130()>1;
+    if(visible) {
+        zoneDefilement130.classList.add("railVisible130");
+        ajusterCanvas();
+        if(maximumDefilement130()<=1) {
+            // Si la réduction de la grille a suffi, récupérer la place
+            // du rail sans agrandir à nouveau la grille.
+            const largeurReduite=zoneDefilement130.clientWidth;
+            zoneDefilement130.classList.remove("railVisible130");
+            ajusterCanvas(largeurReduite);
+            visible=maximumDefilement130()>1;
+            if(visible){zoneDefilement130.classList.add("railVisible130");ajusterCanvas();}
+        }
+    }
+    zoneDefilement130.scrollTop=visible?Math.min(ancien,maximumDefilement130()):0;
+    railDefilement130.hidden=!visible;
+    if(!visible)priseRail130=null;
+    dessinerRail130();
+    signatureRail130=signatureDisposition130();
+}
+function rafraichirDispositionJeu130() {
+    synchroniserModeSansAide130();
+    actualiserDispositionRail130();
+    dessinerTout();
+}
+function defilerRail130(y,prise) {
+    const {rect,maximum,trajet}=geometrieRail130();
+    if(trajet>0)zoneDefilement130.scrollTop=Math.max(0,Math.min(1,(y-rect.top-prise)/trajet))*maximum;
+    dessinerRail130();
+}
+railDefilement130.addEventListener("pointerdown",e=>{
+    if(railDefilement130.hidden||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+    e.preventDefault();
+    const {rect,position,taille}=geometrieRail130();
+    const y=e.clientY-rect.top;
+    priseRail130={id:e.pointerId,decalage:y>=position&&y<=position+taille?y-position:taille/2};
+    railDefilement130.setPointerCapture?.(e.pointerId);
+    defilerRail130(e.clientY,priseRail130.decalage);
+});
+railDefilement130.addEventListener("pointermove",e=>{
+    if(!priseRail130||priseRail130.id!==e.pointerId)return;
+    e.preventDefault();defilerRail130(e.clientY,priseRail130.decalage);
+});
+for(const evt of ["pointerup","pointercancel","lostpointercapture"])
+    railDefilement130.addEventListener(evt,e=>{if(priseRail130?.id===e.pointerId)priseRail130=null;});
+railDefilement130.addEventListener("keydown",e=>{
+    let pos=zoneDefilement130.scrollTop||0;
+    const pas=zoneDefilement130.clientHeight*.8;
+    switch(e.key){
+        case "ArrowUp":pos-=40;break;case "ArrowDown":pos+=40;break;
+        case "PageUp":pos-=pas;break;case "PageDown":pos+=pas;break;
+        case "Home":pos=0;break;case "End":pos=maximumDefilement130();break;default:return;
+    }
+    e.preventDefault();zoneDefilement130.scrollTop=Math.max(0,Math.min(maximumDefilement130(),pos));dessinerRail130();
+});
+zoneDefilement130.addEventListener("scroll",dessinerRail130);
+if(typeof ResizeObserver!=="undefined") {
+    const observateur=new ResizeObserver(()=>{
+        if(!telephoneSelection130()||zoneDefilement130.hidden||attenteRail130||signatureDisposition130()===signatureRail130)return;
+        attenteRail130=true;
+        requestAnimationFrame(()=>{
+            attenteRail130=false;
+            if(!zoneDefilement130.hidden && signatureDisposition130()!==signatureRail130)rafraichirDispositionJeu130();
+        });
+    });
+    for(const element of [zoneDefilement130,document.getElementById("jeu"),document.getElementById("zoneStats"),document.getElementById("nomPartie")])if(element)observateur.observe(element);
+}
 ajusterCanvas();
-
-window.addEventListener("resize", () => {
-    ajusterCanvas();
-    dessinerTout();
-});
-window.visualViewport?.addEventListener("resize", () => {
-    ajusterCanvas();
-    dessinerTout();
-});
+window.addEventListener("resize",rafraichirDispositionJeu130);
+window.visualViewport?.addEventListener("resize",rafraichirDispositionJeu130);
 
 function afficherVersionApp() {
     const zone = document.getElementById("versionApp");
@@ -1898,8 +2009,12 @@ function afficherZoneStats130(force=false) {
     if (!zone.hidden) {
         synchroniserModeSansAide130();
         actualiserAnalyse130();
-        zone.scrollIntoView?.({block:"nearest"});
     }
+    if(telephoneSelection130()){
+        const menu=document.getElementById("autresJeu130");if(menu)menu.open=false;
+        rafraichirDispositionJeu130();
+        if(!zone.hidden){zoneDefilement130.scrollTop=Math.min(zone.offsetTop||0,maximumDefilement130());dessinerRail130();}
+    }else if(!zone.hidden)zone.scrollIntoView?.({block:"nearest"});
 }
 
 function selectionnerToutesLesMemesValeurs(cell) {
@@ -1930,7 +2045,7 @@ function selectionnerToutesLesMemesValeurs(cell) {
 // =====================================================
 canvas.addEventListener("pointerdown", (e) => {
     if (e.isPrimary === false || (e.button !== undefined && e.button !== 0)) return;
-    const toucherSimple = e.pointerType === "touch" && !selectionMultiple130;
+    const toucherSimple = e.pointerType === "touch" && !telephoneSelection130() && !selectionMultiple130;
     pointDepartToucher130 = toucherSimple ? {x:e.clientX,y:e.clientY} : null;
     // Ne pas empêcher le navigateur de défiler en mode tactile simple.
     if (!toucherSimple) {
@@ -1974,6 +2089,7 @@ canvas.addEventListener("pointerup", (e) => {
     // Un toucher bref sélectionne sa cellule de départ, même si le doigt
     // a légèrement bougé. Aucun aperçu de sélection pendant le défilement.
     const cell=pointDepartToucher130 ? pointerStartCell : celluleDepuisPoint(e.clientX,e.clientY);
+    if(!pointDepartToucher130 && !sansAideJeu130() && !memeCellule(cell,pointerStartCell))dragSelection=true;
     if (pointDepartToucher130) focusGrille();
     const maintenant=Date.now();
     const doubleTap=!ajoutSelection130 && !dragSelection && parametres130.surlignerIdentiques &&
