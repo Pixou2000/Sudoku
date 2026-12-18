@@ -4,16 +4,223 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Sudoku</title>
 
-  <link rel="stylesheet" href="style-v120.css">
+  <link rel="stylesheet" href="style-v130.css">
   <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
   
   <style>
     #toolbar button.btn-creation { background: #e2f0e5; color: #205b35; border-color: #83aa8d; }
     #toolbar button.btn-generation { background: #e3edf9; color: #204f83; border-color: #8ca9ce; }
     #toolbar .label-generation { color: #204f83; }
+  
+    #contenu130 .saisiePlateau130 {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:0;width:min(100%,360px);margin:8px auto;border:2px solid #333;box-sizing:border-box;}
+    #contenu130 .saisiePlateau130 button {margin:0;padding:0;min-width:0;min-height:0;aspect-ratio:1;border:0;border-right:1px solid #aaa;border-bottom:1px solid #aaa;border-radius:0;background:white;color:#222;font-size:clamp(16px,5vw,25px);display:grid;place-items:center;text-align:center;}
+    #contenu130 .saisiePlateau130 button:nth-child(3n):not(:nth-child(9n)){border-right:2px solid #333;}
+    #contenu130 .saisiePlateau130 button:nth-child(n+19):nth-child(-n+27),#contenu130 .saisiePlateau130 button:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid #333;}
+    #contenu130 .saisiePlateau130 button.selection{background:#dbeafe;}
+    #contenu130 .saisieClavier130{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(100%,210px);margin:auto;}
+    #contenu130 .saisieClavier130 button{margin:0;padding:8px;text-align:center;display:grid;place-items:center;}
+    .modal-aide-body{text-align:left;}
+    #fenetreAide .modal-aide-contenu {max-height:calc(100dvh - 40px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));}
+    .aideEntete130 {position:sticky;top:0;z-index:1;background:white;border-bottom:1px solid #ddd;}
+    #fenetreAide .modal-aide-header {padding:12px 16px;border-bottom:0;}
+    #fenetreAide .modal-aide-header h2 {font-size:20px;}
+    #fenetreAide .btn-fermer-aide {min-width:40px;min-height:40px;}
+    .ongletsAide130 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 12px 10px;}
+    .ongletsAide130 button {min-height:44px;font-size:14px;line-height:1.2;padding:6px;}
+    .ongletsAide130 button[aria-pressed=true] {background:#dcecff;border-color:#3979b8;color:#164b7e;font-weight:bold;}
+    #fenetreAide .modal-aide-body {padding:12px 16px 20px;line-height:1.45;overflow-wrap:anywhere;}
+    .guideTechniques130 details {border:1px solid #d5d5d5;border-radius:8px;margin:6px 0;background:#fff;}
+    .guideTechniques130 summary {cursor:pointer;padding:11px 12px;line-height:1.4;font-weight:bold;min-height:22px;}
+    .guideTechniques130 details[open] summary {background:#f0f5fb;border-radius:8px 8px 0 0;color:#164b7e;}
+    .guideTechniques130 .techniqueContenu130 {padding:0 12px 10px;}
+    .guideTechniques130 .techniqueContenu130 p {margin:10px 0;}
+    .guideTechniques130 .exempleTechnique130 {padding:9px 10px;background:#f6f7f8;border-radius:6px;font-size:.95em;}
+    .schemaTechnique130 {--schemaRepere:18px;box-sizing:border-box;width:min(100%,var(--schemaMax));margin:12px auto;color:#222;}
+    .schemaColonnes130 {display:grid;grid-template-columns:var(--schemaRepere) repeat(var(--schemaColonnes),minmax(0,1fr));text-align:center;align-items:end;font-size:clamp(9px,2.6vw,12px);color:#555;line-height:1.5;}
+    .schemaCorps130 {display:grid;grid-template-columns:var(--schemaRepere) minmax(0,1fr);}
+    .schemaLignes130 {display:grid;grid-template-rows:repeat(var(--schemaLignes),minmax(0,1fr));font-size:clamp(9px,2.6vw,12px);color:#555;text-align:left;}
+    .schemaLignes130>span {display:grid;align-items:center;}
+    .schemaGrille130 {display:grid;grid-template-columns:repeat(var(--schemaColonnes),minmax(0,1fr));border:1.5px solid #444;position:relative;background:white;}
+    .schemaCase130 {aspect-ratio:1;box-sizing:border-box;border-right:1px solid #aaa;border-bottom:1px solid #aaa;display:grid;place-items:center;min-width:0;min-height:0;line-height:1;}
+    .schemaCase130.schemaBlocDroit130 {border-right:2px solid #333;}
+    .schemaCase130.schemaBlocBas130 {border-bottom:2px solid #333;}
+    .schemaCase130.schemaDerniereCol130 {border-right:0;}
+    .schemaCase130.schemaDerniereLigne130 {border-bottom:0;}
+    .schema-base130 {background:#dcecff;color:#164b7e;}
+    .schema-pivot130 {background:#a9c8ee;color:#153a61;}
+    .schema-placement130 {background:#e2f2e3;color:#22622f;}
+    .schema-elimination130 {background:#fff0ee;}
+    .schema-groupeA130 {background:#dcecff;color:#164b7e;}
+    .schema-groupeB130 {background:#eae0fa;color:#543387;}
+    .schemaIndice130 {font-size:clamp(15px,4.7vw,23px);font-weight:bold;line-height:1;}
+    .schemaCands130 {position:relative;z-index:2;display:flex;justify-content:center;align-items:center;align-content:center;flex-wrap:wrap;column-gap:2px;row-gap:2px;max-width:100%;padding:1px;box-sizing:border-box;line-height:1.15;font-size:clamp(10px,2.9vw,16px);font-variant-numeric:tabular-nums;font-weight:600;}
+    .schemaCands130>span {white-space:nowrap;}
+    .schemaElimine130 {position:relative;display:inline-block;color:#b02020;text-decoration:none;font-weight:bold;}
+    .schemaElimine130::after {content:"";position:absolute;left:50%;top:50%;width:1.25em;height:2px;border-radius:1px;background:currentColor;transform:translate(-50%,-50%) rotate(52deg);pointer-events:none;}
+    .schemaTrouve130 {color:#22622f;font-size:1.2em;font-weight:800;}
+    .schemaGroupe130 {font-size:.76em;align-self:flex-start;}
+    .schemaLienH130,.schemaLienV130 {position:absolute;background:#42618b;z-index:1;pointer-events:none;opacity:.75;}
+    .schemaLienH130 {height:2px;transform:translateY(-50%);}
+    .schemaLienV130 {width:2px;transform:translateX(-50%);}
+    .schema-groupeA130 .schemaCands130,.schema-groupeB130 .schemaCands130 {background:inherit;border-radius:4px;padding:3px;}
+    .schemaTechnique130 figcaption {color:#555;font-size:12px;line-height:1.35;margin-top:6px;text-align:left;}
+    .schemaLegende130 {display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#444;margin:8px 0;}
+    .schemaLegende130>span {display:flex;align-items:center;gap:4px;}
+    .schemaLegende130 i {display:inline-flex;font-style:normal;width:18px;height:18px;align-items:center;justify-content:center;border-radius:3px;border:1px solid #aaa;box-sizing:border-box;}
+    .schemaLegende130 i.schemaElimine130 {background:#fff0ee;}
+    @media(max-width:359px) {
+      .ongletsAide130 {grid-template-columns:repeat(2,minmax(0,1fr));}
+      #ongletAideAnalyse130 {grid-column:1/-1;min-height:38px;}
+    }
+    @media(max-width:360px) {
+      .schemaTechnique130 {--schemaRepere:15px;}
+      .schemaCands130 {column-gap:1px;row-gap:1px;}
+    }
+    .guideTechniques130 .lienTechnique130 {display:inline-block;padding:5px 0;color:#2165ad;}
+    .guideTechniques130 h3 {margin-top:18px;}
+    .guideTechniques130 .noteAnalyse130 {color:#555;font-size:.9em;}
+    @media(max-width:420px) {
+      #fenetreAide {padding:8px;}
+      #fenetreAide .modal-aide-contenu {width:100%;max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));}
+      #fenetreAide .modal-aide-body {padding:10px 12px 16px;}
+    }
+    .historique130 {min-width:0;display:grid;gap:12px;}
+    .historique130 h3 {margin:8px 0 0;overflow-wrap:anywhere;}
+    .historiqueFiltres130 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    .historiqueFiltres130 label{display:grid;gap:4px;font-size:13px;font-weight:bold;}
+    .historiqueFiltres130 select{min-width:0;max-width:100%;font-size:16px;min-height:42px;padding:5px;border:1px solid #aaa;border-radius:8px;background:#fff;}
+    .historiqueCompte130{font-size:13px;color:#666;margin:0 0 6px;}
+    .historiqueTable130{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;}
+    .historiqueTable130 th,.historiqueTable130 td{border-bottom:1px solid #ddd;padding:7px 3px;text-align:left;vertical-align:middle;}
+    .historiqueTable130 th:nth-child(1){width:66px;}
+    .historiqueTable130 th:nth-child(3){width:39px;}
+    .historiqueTable130 th:nth-child(4){width:105px;}
+    .historiqueTable130 td:nth-child(1),.historiqueTable130 td:nth-child(3){white-space:nowrap;font-variant-numeric:tabular-nums;}
+    .historiqueTable130 th:nth-child(n+3),.historiqueTable130 td:nth-child(n+3){text-align:right;}
+    .historiqueTable130 tbody tr{cursor:pointer;}
+    #contenu130 .historiqueTable130 button{min-height:44px;width:100%;padding:2px 0;font-size:14px;overflow-wrap:anywhere;background:none;border:0;text-align:left;}
+    .historiqueDetail130{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:8px 0 14px;gap:0;font-size:15px;}
+    .historiqueDetail130 dt,.historiqueDetail130 dd{margin:0;padding:8px 3px;border-bottom:1px solid #e6e6e6;overflow-wrap:anywhere;}
+    .historiqueDetail130 dd{text-align:right;font-variant-numeric:tabular-nums;}
+    .historiqueActions130{display:grid;gap:8px;margin-top:8px;}
+    #contenu130 .historiqueEffacer130{color:#a12727;background:#fff;}
+    @media(max-width:370px){.historiqueTable130{font-size:12px;}.historiqueTable130 th:nth-child(1){width:57px;}.historiqueTable130 th:nth-child(3){width:30px;}.historiqueTable130 th:nth-child(4){width:91px;}#contenu130 .historiqueTable130 button{font-size:13px;}}
+    .paramGroupe130 {border:1px solid #ddd;border-radius:10px;padding:0 12px;margin:0 0 6px;min-width:0;}
+    .paramGroupe130 h3 {font-size:15px;margin:12px 0 4px;color:#444;}
+    .paramLigne130 {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;min-height:48px;box-sizing:border-box;font-size:16px;border-top:1px solid #eee;cursor:pointer;}
+    .paramLibelle130 {flex:1;min-width:0;text-align:left;cursor:pointer;}
+    .paramLibelleAide130 {display:flex;align-items:center;gap:8px;}
+    #contenu130 .paramAide130 {min-height:44px;width:40px;flex:none;padding:0;text-align:center;font-size:16px;font-weight:bold;color:#2467a4;background:transparent;border:0;border-radius:8px;}
+    #contenu130 .paramAide130[aria-expanded=true] {background:#e2eefb;}
+    .paramExplication130 {margin:0 0 8px;padding:8px 10px;background:#f3f6fa;border-radius:6px;color:#444;font-size:13px;line-height:1.45;text-align:left;}
+    .paramLigne130:has(input:disabled) .paramLibelle130 {color:#777;cursor:default;}
+    .paramLigne130 input[type=checkbox] {flex:none;margin:0;width:22px;height:22px;accent-color:#2467a4;}
+    .paramDisposition130 {align-items:stretch;flex-direction:column;gap:6px;}
+    .paramDisposition130 select {font-size:16px;min-height:40px;padding:6px;border:1px solid #aaa;border-radius:8px;background:#fff;}
+    #clavier.mode-chiffre .num.complet130,#clavier.mode-candidat .num.complet130 {background:#e5e5e5;color:#888;border-color:#ccc;opacity:.65;cursor:default;}
+    #contenu130 [hidden]{display:none!important;}
+
+    /* V1.3.0 : page de jeu compacte, indépendante des pages d'accueil. */
+    /* La zone sûre protège les commandes des barres système d'iOS,
+       y compris en paysage et quand l'application est installée. */
+    body {
+      margin:8px;
+      padding-top:env(safe-area-inset-top,0px);
+      padding-bottom:env(safe-area-inset-bottom,0px);
+      padding-left:env(safe-area-inset-left,0px);
+      padding-right:env(safe-area-inset-right,0px);
+    }
+    #partie130 {max-width:1180px;margin:0 auto;text-align:center;}
+    .enteteJeu130 {display:flex;align-items:center;gap:6px;min-height:44px;text-align:left;}
+    .enteteJeu130 button,.enteteJeu130 summary {min-height:40px;box-sizing:border-box;cursor:pointer;}
+    .enteteJeu130>button:first-child {white-space:nowrap;flex:none;}
+    #nomPartie {min-width:0;flex:1;font-size:clamp(12px,3vw,16px);font-weight:bold;overflow-wrap:anywhere;line-height:1.2;}
+    .iconeJeu130,.autresJeu130>summary {width:42px;font-size:23px;padding:2px;display:grid;place-items:center;flex:none;}
+    .autresJeu130 {position:relative;flex:none;}
+    .autresJeu130>summary {border:1px solid #888;border-radius:8px;background:#f0f0f0;list-style:none;}
+    .autresJeu130>summary::-webkit-details-marker {display:none;}
+    .menuJeu130 {position:absolute;z-index:20;right:0;top:calc(100% + 4px);width:min(270px,85vw);box-sizing:border-box;border:1px solid #ccc;border-radius:10px;background:white;box-shadow:0 6px 24px #0002;padding:8px;display:grid;gap:5px;text-align:left;max-height:70vh;overflow:auto;}
+    .menuJeu130 button {display:block;width:100%;text-align:left;min-height:40px;font-size:14px;}
+    .menuJeu130 details summary {font-size:14px;padding:8px;min-height:36px;}
+    .menuJeu130 details button {margin:4px 0;}
+    .infosJeu130 {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 16px;font-size:14px;font-variant-numeric:tabular-nums;margin:2px 0 6px;}
+    #infoMode {display:none!important;}
+    #jeu {display:flex;flex-direction:row;align-items:flex-start;justify-content:center;gap:12px;margin:0;}
+    #sudokuCanvas {flex:none;display:block;max-width:100%;outline:none;touch-action:manipulation;}
+    #sudokuCanvas.selectionMultiple130 {touch-action:none;}
+    #partie130.jeuTelephone130 #sudokuCanvas {touch-action:none;}
+    /* iPhone : la grille est indépendante du défilement. La glissière
+       dispose de sa propre zone tactile, jamais au-dessus des cellules. */
+    html.pageJeuTelephone130,html.pageJeuTelephone130 body {overflow:hidden;overscroll-behavior:none;}
+    #partie130.jeuTelephone130 {
+      position:fixed;max-width:none;box-sizing:border-box;margin:0;
+      top:calc(8px + env(safe-area-inset-top,0px));
+      left:calc(8px + env(safe-area-inset-left,0px));
+      right:calc(8px + env(safe-area-inset-right,0px));
+      height:calc(var(--hauteurVue130,100dvh) - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+      overflow:hidden;overscroll-behavior:none;
+    }
+    #partie130.jeuTelephone130.railVisible130 {right:calc(36px + env(safe-area-inset-right,0px));}
+    #railDefilement130 {
+      position:fixed;z-index:25;box-sizing:border-box;width:28px;
+      right:calc(4px + env(safe-area-inset-right,0px));
+      top:calc(8px + env(safe-area-inset-top,0px));
+      height:calc(var(--hauteurVue130,100dvh) - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+      touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;
+    }
+    #railDefilement130::before {content:"";position:absolute;inset:0 10px;background:#ededed;border-radius:8px;pointer-events:none;}
+    #curseurDefilement130 {position:absolute;left:6px;right:6px;background:#898989;border:1px solid #737373;border-radius:9px;box-sizing:border-box;pointer-events:none;}
+    #railDefilement130:active #curseurDefilement130 {background:#555;}
+    #partie130.jeuTelephone130 .menuJeu130 {max-height:calc(var(--hauteurVue130,100dvh) - 100px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));}
+    #partie130.jeuTelephone130.railVisible130 .palettes130 label {font-size:11px;gap:2px;}
+    #partie130.jeuTelephone130.railVisible130 .palettes130 input[type=color] {width:27px;height:27px;}
+    #commandesJeu {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:stretch;gap:6px;width:min(410px,100%);flex:0 0 auto;}
+    #clavier,#commandesCandidats {display:grid;gap:5px;grid-template-rows:repeat(4,48px);min-width:0;}
+    #clavier {grid-template-columns:repeat(3,minmax(0,1fr));}
+    #clavier button {font-size:23px;min-width:0;}
+    #commandesJeu [hidden],#analyseComparative130[hidden] {display:none!important;}
+    #commandesJeu.sansAide130 {grid-template-columns:minmax(0,1fr);width:min(250px,100%);}
+    #commandesJeu.sansAide130 #clavier .annuler {grid-column:1/-1;}
+    #commandesCandidats {grid-template-columns:minmax(0,1fr);}
+    #commandesCandidats button {font-size:13px;padding:3px;line-height:1.15;}
+    #clavier.mode-chiffre .num.complet130,#clavier.mode-candidat .num.complet130 {background:#d8d8d8;border-color:#bcbcbc;opacity:1;color:#777;}
+    .outilsJeu130 {grid-column:1/-1;display:grid;gap:5px;text-align:left;}
+    .actionsSelection130,.actionsCouleurs130 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+    .actionsCouleurs130 {grid-template-columns:repeat(3,minmax(0,1fr));}
+    .outilsJeu130 button {font-size:12px;padding:4px;min-height:38px;line-height:1.15;}
+    #multiSelection130[aria-pressed=true] {background:#dcecff;border-color:#3979b8;color:#164b7e;font-weight:bold;}
+    .palettes130 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+    .palettes130 label {display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid #ccc;border-radius:8px;min-height:38px;font-size:12px;white-space:nowrap;}
+    .palettes130 input[type=color] {width:30px;height:30px;padding:1px;border:0;background:transparent;cursor:pointer;flex:none;}
+    #zoneStats {margin-top:8px;}
+    #zoneStats pre {max-width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;}
+    #analyseComparative130 {flex:0 1 460px;min-width:0;max-width:100%;display:grid;gap:6px;text-align:left;}
+    #statsSolveur {box-sizing:border-box;min-width:0;width:100%;line-height:1.35;}
+    #statsSolveur h3 {font-size:16px;margin:2px 0 8px;}
+    #statsSolveur p {margin:5px 0;}
+    #statsSolveur table {border-collapse:collapse;width:100%;margin:8px 0;}
+    #statsSolveur th,#statsSolveur td {padding:6px 2px;border-bottom:1px solid #ddd;text-align:left;font-size:13px;}
+    #statsSolveur th:not(:first-child),#statsSolveur td:not(:first-child) {text-align:center;font-variant-numeric:tabular-nums;}
+    #statsSolveur td:not(:first-child) {white-space:nowrap;}
+    #statsSolveur th .phasesAnalyse130 {display:block;font-weight:normal;font-size:11px;line-height:1.2;color:#555;margin-top:3px;}
+    #statsSolveur h4 {font-size:14px;margin:12px 0 5px;}
+    #statsSolveur .noteAnalyse130 {font-size:12px;color:#555;}
+    #statutAnalyse130 {margin:0;color:#915516;font-size:13px;}
+    #actualiserAnalyse130 {min-height:40px;}
+    @media(max-width:850px) {
+      #jeu {flex-direction:column;align-items:center;gap:6px;}
+      #commandesJeu {width:min(100%,620px);}
+      #clavier,#commandesCandidats {grid-template-rows:repeat(4,42px);}
+    }
+    @media(max-width:380px) {
+      .enteteJeu130 {gap:4px;}
+      .enteteJeu130>button:first-child {padding:4px 6px;font-size:13px;}
+      .iconeJeu130,.autresJeu130>summary {width:38px;}
+      .palettes130 label {font-size:11px;gap:2px;}
+    }
   </style>
   <link rel="manifest" href="manifest.json">
 </head>
@@ -22,180 +229,69 @@
 
 <body>
 
-  <div class="header-top">
-    <h1>
-      Sudoku
-      <span id="versionApp" class="version-app"></span>
-    </h1>
-
-    <button class="btn-aide-top" onclick="ouvrirAide()">Aide</button>
-  </div>
-
-  <div id="toolbar">
-
-    <!-- Ligne 1 : nouvelle grille -->
-    <div class="toolbar-row">
-      <span class="toolbar-label">Nouvelle grille :</span>
-
-      <button class="btn-creation" onclick="if (confirmerNouvelleGrille()) nouvelleGrille()">Grille vide</button>
-
-      <button class="btn-creation" onclick="scannerGrille()">Scanner grille</button>
-      <button class="btn-creation" onclick="chargerCodeGrille()">Charger un code</button>
-      <button onclick="afficherCodeGrille()">Code grille</button>
-      <button onclick="copierLienGrille()">Copier le lien</button>
-      <button onclick="partagerGrille()">Partager grille</button>
-    </div>
-    <div class="toolbar-row">
-      <span class="toolbar-label label-generation">Choisir une grille :</span>
-      <div style="display:flex;flex-wrap:wrap;gap:4px">
-        <button class="btn-generation" onclick="genererDepuisBouton('facile')">Facile</button>
-        <button class="btn-generation" onclick="genererDepuisBouton('moyen')">Moyen</button>
-        <button class="btn-generation" onclick="genererDepuisBouton('difficile')">Difficile</button>
-        <button class="btn-generation" onclick="genererDepuisBouton('expert')">Expert</button>
+  <main id="navigation130">
+<h1>Sudoku</h1><div id="menu130"></div>
+<button id="version130" type="button">V1.3.0</button>
+</main>
+<main id="page130" hidden><button id="retourPage130" onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
+<div id="partie130" hidden>
+  <div class="enteteJeu130">
+    <button onclick="accueil130()">‹ Accueil</button>
+    <div id="nomPartie">Sudoku</div>
+    <button class="iconeJeu130" onclick="ouvrirParametres130()" aria-label="Paramètres" title="Paramètres">⚙</button>
+    <details id="autresJeu130" class="autresJeu130">
+      <summary aria-label="Autres fonctions" title="Autres fonctions">⋯</summary>
+      <div class="menuJeu130" onclick="if(event.target.tagName==='BUTTON')document.getElementById('autresJeu130').open=false">
+        <button onclick="partagerGrille()">Partager la grille</button>
+        <button onclick="copierLienGrille()">Copier le lien</button>
+        <button onclick="afficherCodeGrille()">Code de la grille</button>
+        <button onclick="sauverPartie()">Exporter la partie (JSON)</button>
+        <button onclick="afficherZoneStats130()">Statistiques de la partie</button>
+        <button onclick="ouvrirAide()">Aide</button>
+        <details><summary>Développement</summary>
+          <button onclick="if(confirmerNouvelleGrille())nouvelleGrille()">Grille vide</button>
+          <button onclick="scannerGrille()">Scanner grille</button>
+          <button onclick="chargerCodeGrille()">Charger un code</button>
+          <button onclick="document.getElementById('fileLoader').click()">Charger un fichier</button>
+          <button class="btn-generation" onclick="genererDepuisBouton('facile')">Facile</button>
+          <button class="btn-generation" onclick="genererDepuisBouton('moyen')">Moyen</button>
+          <button class="btn-generation" onclick="genererDepuisBouton('difficile')">Difficile</button>
+          <button class="btn-generation" onclick="genererDepuisBouton('expert')">Expert</button>
+          <button onclick="ouvrirHistoriqueModal()">Historique</button>
+          <button onclick="ouvrirImportHistorique()">Import historique</button>
+          <button onclick="exporterHistoriqueCSV()">Export CSV</button>
+          <button onclick="effacerHistoriqueParties()">Effacer historique</button>
+          <span id="versionApp"></span>
+        </details>
       </div>
-      <button onclick="analyserStatsGrille()">Stats grille</button>
-    </div>
-
-    <!-- Ligne 2 : partie -->
-    <div class="toolbar-row">
-      <button id="btnValider" onclick="validerGrilleDepart()">
-        Valider grille
-      </button>
-
-      <button onclick="sauverPartie()">Save</button>
-
-
-      <button onclick="document.getElementById('fileLoader').click()">
-        Load
-      </button>
-
-      <button onclick="ouvrirImportHistorique()">
-        Import historique
-      </button>
-
-
-      <button onclick="effacerHistoriqueParties()">
-        Effacer historique
-      </button>
-
-      <button onclick="ouvrirHistoriqueModal()">
-        Historique
-      </button>
-
-      <button onclick="exporterHistoriqueCSV()">
-        Export CSV
-      </button>
-
-      <button onclick="quitterPartie()">Quit</button>
-
-      <input
-        type="file"
-        id="fileLoader"
-        accept=".json"
-        style="display:none"
-        onchange="chargerPartie(event)"
-      >
-
-      <input
-        type="file"
-        id="importHistorique"
-        accept=".json"
-        multiple
-        style="display:none"
-      >
-
-      <span id="nomPartie" style="margin-left:15px; font-weight:bold;">
-        Partie : sudoku
-      </span>
-    </div>
-
-    <!-- Ligne 3 : outils -->
-    <div class="toolbar-row">
-
-
-
-
-
-
-
-      <button onclick="effacerBouton()">Effacer</button>
-
-      <button onclick="colorerSelectionBouton()">
-        Colorer cellules
-      </button>
-
-      <button onclick="effacerCouleurSelectionBouton()">
-        Effacer couleur
-      </button>
-    </div>
-
-    <!-- Ligne 4 : couleurs -->
-    <div class="toolbar-row">
-      <label>
-        Couleur candidats
-        <input
-          type="color"
-          value="#808080"
-          onchange="couleurCandidat=this.value;dessinerTout()"
-        >
-      </label>
-
-      <label>
-        Couleur cellules
-        <input
-          type="color"
-          value="#ffcccc"
-          onchange="couleurCellule=this.value"
-        >
-      </label>
-
-      <label>
-        Couleur sélection
-        <input
-          type="color"
-          value="#ffc8c8"
-          onchange="couleurSelection=this.value;dessinerTout()"
-        >
-      </label>
-    </div>
-
-    <!-- Ligne 5 : infos -->
-    <div class="toolbar-row">
-      <span id="infoMode" style="display:none; font-weight:bold;">
-        Mode Jeu
-      </span>
-
-      <span>Temps de jeu :</span>
-      <span id="timer" style="margin-left:12px; font-weight:bold;">
-        00:00
-      </span>
-
-      <span>Temps total : <strong id="timerTotal">00:00</strong></span>
-    </div>
-
+    </details>
   </div>
-
-  <br>
-
+  <input type="file" id="fileLoader" accept=".json" hidden onchange="chargerPartie(event)">
+  <div class="infosJeu130">
+    <span id="infoMode" style="display:none">Mode Jeu</span>
+    <span id="chronoJeu130">Jeu : <strong id="timer">00:00</strong></span>
+    <span id="chronoTotal130">Total : <strong id="timerTotal">00:00</strong></span>
+    <button id="btnValider" onclick="validerGrilleDepart()">Valider grille</button>
+  </div>
   <div id="jeu">
     <canvas id="sudokuCanvas" tabindex="0"></canvas>
 
     <div id="commandesJeu">
     <div id="clavier">
-      <button class="num" onclick="toucheBouton(1)">1</button>
-      <button class="num" onclick="toucheBouton(2)">2</button>
-      <button class="num" onclick="toucheBouton(3)">3</button>
+      <button id="chiffreClavier1" class="num" onclick="toucheBouton(1)">1</button>
+      <button id="chiffreClavier2" class="num" onclick="toucheBouton(2)">2</button>
+      <button id="chiffreClavier3" class="num" onclick="toucheBouton(3)">3</button>
 
-      <button class="num" onclick="toucheBouton(4)">4</button>
-      <button class="num" onclick="toucheBouton(5)">5</button>
-      <button class="num" onclick="toucheBouton(6)">6</button>
+      <button id="chiffreClavier4" class="num" onclick="toucheBouton(4)">4</button>
+      <button id="chiffreClavier5" class="num" onclick="toucheBouton(5)">5</button>
+      <button id="chiffreClavier6" class="num" onclick="toucheBouton(6)">6</button>
 
-      <button class="num" onclick="toucheBouton(7)">7</button>
-      <button class="num" onclick="toucheBouton(8)">8</button>
-      <button class="num" onclick="toucheBouton(9)">9</button>
+      <button id="chiffreClavier7" class="num" onclick="toucheBouton(7)">7</button>
+      <button id="chiffreClavier8" class="num" onclick="toucheBouton(8)">8</button>
+      <button id="chiffreClavier9" class="num" onclick="toucheBouton(9)">9</button>
 
       <button class="annuler" onclick="undo()" aria-label="Annuler" title="Undo">↶</button>
-      <button class="effacer" onclick="effacerBouton()" aria-label="Effacer">⌫</button>
+      <button id="btnEffacerCellule130" class="effacer" onclick="effacerCelluleActive130()" aria-label="Effacer la cellule active">⌫</button>
       <button id="btnCandidatClavier" onclick="toggleModeCandidat()" aria-label="Mode candidats">✎</button>
     </div>
     <div id="commandesCandidats">
@@ -208,24 +304,60 @@
         Tous cands
       </button>
     </div>
+    <div id="outilsJeu130" class="outilsJeu130">
+      <div class="actionsSelection130">
+        <button id="multiSelection130" onclick="toggleSelectionMultiple130()" aria-pressed="false">Extension sélection</button>
+        <button onclick="effacerBouton()">Effacer sélection</button>
+      </div>
+      <div class="palettes130">
+        <label>Cellules <input id="paletteCellule130" type="color" value="#ffcccc" onchange="couleurCellule=this.value" aria-label="Couleur des cellules"></label>
+        <label>Candidats <input id="paletteCandidat130" type="color" value="#808080" onchange="couleurCandidat=this.value==='#808080'?'grey':this.value;dessinerTout()" aria-label="Couleur des candidats"></label>
+        <label>Sélection <input id="paletteSelection130" type="color" value="#d43c35" onchange="couleurSelection=this.value;dessinerTout()" aria-label="Couleur du contour"></label>
+      </div>
+      <div class="actionsCouleurs130">
+        <button onclick="colorerSelectionBouton()">Colorer cellules</button>
+        <button onclick="effacerCouleurSelectionBouton('cellules')">Effacer couleur cellules</button>
+        <button onclick="effacerCouleurSelectionBouton('candidats')">Effacer couleur candidats</button>
+      </div>
+    </div>
     </div>
   </div>
 
-  <div id="zoneStats">
+  <div id="zoneStats" hidden>
     <pre id="statsJeu"></pre>
-    <pre id="statsSolveur"></pre>
+    <div id="analyseComparative130">
+      <section id="statsSolveur"></section>
+      <p id="statutAnalyse130" role="status" hidden></p>
+      <button id="actualiserAnalyse130" onclick="actualiserAnalyse130()">Actualiser l’analyse</button>
+    </div>
   </div>
 
+  </div>
+  <div id="railDefilement130" role="scrollbar" aria-label="Défiler la page de jeu" aria-controls="partie130" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" hidden><div id="curseurDefilement130"></div></div>
+      <input
+        type="file"
+        id="importHistorique"
+        accept=".csv,.json,text/csv,application/json"
+        multiple
+        style="display:none"
+      >
   <!-- Modale Aide -->
-  <div id="fenetreAide" class="modal-aide" style="display:none;">
-    <div class="modal-aide-contenu">
-      <div class="modal-aide-header">
-        <h2>Sudoku — Aide</h2>
-        <button class="btn-fermer-aide" onclick="fermerAide()">✕</button>
+  <div id="fenetreAide" class="modal-aide" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="titreAide130">
+    <div id="conteneurAide130" class="modal-aide-contenu">
+      <div class="aideEntete130">
+        <div class="modal-aide-header">
+          <h2 id="titreAide130">Sudoku — Aide</h2>
+          <button class="btn-fermer-aide" onclick="fermerAide()" aria-label="Fermer l’aide">✕</button>
+        </div>
+        <div class="ongletsAide130">
+          <button id="ongletAideUtilisation130" onclick="afficherRubriqueAide130('utilisation')" aria-controls="aideUtilisation130" aria-pressed="true">Utilisation</button>
+          <button id="ongletAideTechniques130" onclick="afficherRubriqueAide130('techniques')" aria-controls="aideTechniques130" aria-pressed="false">Techniques de résolution</button>
+          <button id="ongletAideAnalyse130" onclick="afficherRubriqueAide130('analyse')" aria-controls="aideAnalyse130" aria-pressed="false">Statistiques de la partie</button>
+        </div>
       </div>
 
-      <div class="modal-aide-body">
-        <p><strong>Version :</strong> 1.2.0</p>
+      <div id="aideUtilisation130" class="modal-aide-body">
+        <p><strong>Version :</strong> 1.3.0</p>
 
         <h3>Principe</h3>
         <p>
@@ -235,96 +367,244 @@
 
         <h3>Démarrage</h3>
         <ul>
-          <li><strong>Grille vide</strong> : crée une grille vide à remplir manuellement.</li>
-          <li><strong>Facile, Moyen, Difficile, Expert</strong> : génère directement une nouvelle grille du niveau choisi.</li>
-          <li><strong>Valider grille</strong> : passe du mode préparation au mode jeu.</li>
+          <li><strong>Nouvelle grille</strong> : choisit une grille de la bibliothèque au niveau Facile, Moyen, Difficile ou Expert.</li>
+          <li><strong>Saisir une grille</strong> : saisit les indices de départ, vérifie que la grille possède une solution unique, puis lance la partie.</li>
+          <li><strong>Scanner une grille</strong> : importe une photo ; vérifier et corriger les chiffres reconnus avant de jouer.</li>
+          <li><strong>Grilles en cours</strong> : reprend une partie enregistrée automatiquement sur cet appareil.</li>
+          <li><strong>Charger une grille</strong> : ouvre une grille par son code ou par un fichier de sauvegarde.</li>
         </ul>
 
         <h3>Mode jeu</h3>
         <ul>
+          <li><strong>Supprimer toute aide</strong> (Paramètres) : jouer uniquement avec les chiffres et Annuler ; les aides, les annotations et l’analyse du solveur pendant la partie sont masquées. Les annotations existantes ne sont pas supprimées.</li>
           <li><strong>Masquer / Afficher candidats</strong> : masque ou affiche les candidats sans les effacer. Le crayon du clavier change le mode de saisie.</li>
           <li><strong>Cands sélection</strong> : crée les candidats pour les cellules sélectionnées.</li>
           <li><strong>Tous cands</strong> : crée les candidats pour toute la grille.</li>
-          <li><strong>Stats grille</strong> : analyse la grille et affiche son niveau et ses statistiques sans modifier la partie.</li>
-          <li><strong>Undo</strong> : annule la dernière action.</li>
-          <li><strong>Effacer</strong> : efface les chiffres des cellules sélectionnées.</li>
+          <li><strong>Statistiques de la partie</strong> : affiche les statistiques du joueur, l’analyse initiale et l’analyse restante, sans modifier la partie. Le premier guess correspond au premier candidat ajouté avec une couleur différente de la couleur par défaut ; le nombre de cases remplies à cet instant exclut les indices de départ.</li>
+          <li><strong>↶ Annuler</strong> : annule la dernière action.</li>
+          <li><strong>⌫</strong> : efface la cellule active. <strong>Effacer sélection</strong> : efface chiffres et candidats des cellules sélectionnées, hors indices fixes.</li>
           <li><strong>Effacer Candidats</strong> : efface seulement les candidats.</li>
         </ul>
 
         <h3>Sélection</h3>
         <ul>
           <li>Clic : sélection d’une cellule.</li>
-          <li>Glisser : sélection rectangulaire de plusieurs cellules.</li>
-          <li>Double clic / double tap : sélection des mêmes valeurs et candidats associés.</li>
+          <li>Sur iPhone, glisser sur la grille sélectionne une zone rectangulaire. La glissière à droite permet de faire défiler la page si nécessaire. Sur iPad, activer Extension sélection pour sélectionner en glissant. Avec la souris, glisser sélectionne une zone directement.</li>
+          <li>Extension sélection : ajouter des cellules ou des zones à la sélection existante, même si elles ne se touchent pas. Toucher une cellule déjà sélectionnée la retire. Sur ordinateur, Maj + clic fonctionne aussi.</li>
+          <li>Double clic / double tap : sélection des mêmes chiffres et, si les candidats sont affichés, des cellules contenant ce candidat.</li>
+          <li>En mode jeu, la sélection disparaît après la pose d’un chiffre, un effacement ou une action de coloration. La saisie de candidats conserve la sélection.</li>
         </ul>
 
         <h3>Sauvegarde</h3>
         <ul>
-          <li><strong>Save</strong> : exporte la partie en fichier JSON.</li>
-          <li><strong>Load</strong> : recharge une partie sauvegardée.</li>
+          <li>La partie est sauvegardée automatiquement sur l’appareil. Plusieurs parties peuvent rester en cours.</li>
+          <li><strong>Exporter la partie (JSON)</strong>, dans le menu ⋯ : conserve les chiffres, les candidats, les couleurs et les temps de jeu.</li>
+          <li><strong>Charger une grille → Choisir un fichier</strong> : recharge une partie sauvegardée.</li>
+          <li><strong>Partager la grille</strong> : envoie un lien vers la grille de départ, sans communiquer sa progression.</li>
+          <li><strong>Historique</strong> : retrouve les parties terminées, ouvre leur détail et permet de rejouer les grilles identifiées.</li>
         </ul>
       </div>
+
+      <div id="aideTechniques130" class="modal-aide-body guideTechniques130" hidden>
+        <p>Les noms correspondent à ceux de l’analyse de la grille. Ouvre une technique pour voir son principe et un exemple.</p>
+        <p class="noteAnalyse130">Une <strong>unité</strong> est une ligne, une colonne ou un bloc 3×3. Deux cellules se « voient » si elles appartiennent à une même unité. L2C7 signifie ligne 2, colonne 7. Les nombres entre accolades désignent les candidats d’une cellule.</p>
+        <div class="schemaLegende130"><span><i class="schema-base130"></i> Raisonnement</span><span><i class="schema-placement130"></i> À placer</span><span><i class="schemaElimine130">7</i> À éliminer</span></div>
+        <h3>Placements et intersections</h3>
+        <details>
+          <summary>Naked Single — Candidat unique</summary>
+          <div class="techniqueContenu130">
+            <p>Une seule valeur reste possible dans une cellule. On peut la placer immédiatement.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:1;--schemaMax:540px" role="img" aria-label="Ligne 4 : L4C5 ne contient que le 6, même si C2 a également 6 comme candidat."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L4</span></div><div class="schemaGrille130"><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C1"><span class="schemaIndice130">1</span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C2"><span class="schemaCands130"><span>2</span><span>6</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C3"><span class="schemaCands130"><span>3</span><span>5</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C4"><span class="schemaIndice130">4</span></div><div class="schemaCase130 schema-placement130 schemaDerniereLigne130" data-case="L4C5"><span class="schemaCands130"><span class="schemaTrouve130">6</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C6"><span class="schemaCands130"><span>5</span><span>7</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C7"><span class="schemaIndice130">8</span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C8"><span class="schemaCands130"><span>2</span><span>7</span></span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L4C9"><span class="schemaIndice130">9</span></div></div></div><figcaption>Un seul candidat dans la cellule. Le 6 reste possible ailleurs dans la ligne.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> L4C5 ne contient que le candidat 6 : placer 6, même si le candidat 6 existe aussi en L4C2.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_singles.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Hidden Single — Candidat unique caché</summary>
+          <div class="techniqueContenu130">
+            <p>Dans une ligne, une colonne ou un bloc, un chiffre manquant n’a plus qu’un seul emplacement possible, même s’il reste d’autres candidats dans cette cellule.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:1;--schemaMax:540px" role="img" aria-label="Ligne 4 : le candidat 8 ne figure qu’en L4C7, avec les candidats 2 et 5."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L4</span></div><div class="schemaGrille130"><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C1"><span class="schemaIndice130">1</span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C2"><span class="schemaCands130"><span>2</span><span>3</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C3"><span class="schemaCands130"><span>3</span><span>5</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C4"><span class="schemaIndice130">4</span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C5"><span class="schemaCands130"><span>5</span><span>6</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C6"><span class="schemaIndice130">7</span></div><div class="schemaCase130 schema-placement130 schemaDerniereLigne130" data-case="L4C7"><span class="schemaCands130"><span>2</span><span>5</span><span class="schemaTrouve130">8</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C8"><span class="schemaCands130"><span>2</span><span>6</span></span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L4C9"><span class="schemaIndice130">9</span></div></div></div><figcaption>Un seul emplacement pour le 8 dans toute la ligne.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Dans la ligne 4, seul L4C7 contient le candidat 8. Même si la cellule contient aussi 2 et 5, il faut y placer 8.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_singles.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Locked Candidates — Candidats verrouillés</summary>
+          <div class="techniqueContenu130">
+            <p>Si tous les emplacements possibles d’un chiffre dans un bloc appartiennent à la même ligne ou colonne, on retire ce chiffre de cette ligne ou colonne hors du bloc. Réciproquement, si tous ses emplacements dans une ligne ou colonne sont dans le même bloc, on le retire du reste du bloc.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:3;--schemaMax:480px" role="img" aria-label="Le 4 est limité à L2C1 et L2C3 dans le premier bloc. Les autres 4 de la ligne 2 sont éliminés."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L1</span><span>L2</span><span>L3</span></div><div class="schemaGrille130"><div class="schemaCase130" data-case="L1C1"></div><div class="schemaCase130" data-case="L1C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C3"></div><div class="schemaCase130" data-case="L1C4"></div><div class="schemaCase130" data-case="L1C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C6"></div><div class="schemaCase130" data-case="L1C7"></div><div class="schemaCase130" data-case="L1C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L1C9"></div><div class="schemaCase130 schema-base130" data-case="L2C1"><span class="schemaCands130"><span>4</span></span></div><div class="schemaCase130" data-case="L2C2"></div><div class="schemaCase130 schema-base130 schemaBlocDroit130" data-case="L2C3"><span class="schemaCands130"><span>4</span></span></div><div class="schemaCase130 schema-elimination130" data-case="L2C4"><span class="schemaCands130"><span class="schemaElimine130">4</span></span></div><div class="schemaCase130" data-case="L2C5"></div><div class="schemaCase130 schema-elimination130 schemaBlocDroit130" data-case="L2C6"><span class="schemaCands130"><span class="schemaElimine130">4</span></span></div><div class="schemaCase130" data-case="L2C7"></div><div class="schemaCase130 schema-elimination130" data-case="L2C8"><span class="schemaCands130"><span class="schemaElimine130">4</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L2C9"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L3C1"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L3C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L3C3"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L3C4"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L3C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L3C6"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L3C7"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L3C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L3C9"></div></div></div><figcaption>Seules les positions du 4 dans les trois blocs supérieurs sont représentées.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Dans le bloc supérieur gauche, le 4 ne peut se trouver qu’en L2C1 ou L2C3. Retirer tout candidat 4 de la ligne 2 hors de ce bloc : ici en C4, C6 et C8.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_intersections.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <h3>Groupes de candidats</h3>
+        <details>
+          <summary>Naked Pair — Paire nue</summary>
+          <div class="techniqueContenu130">
+            <p>Deux cellules d’une même unité ne contiennent que les deux mêmes candidats. Ces chiffres sont réservés aux deux cellules : les retirer des autres cellules de l’unité.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:1;--schemaMax:540px" role="img" aria-label="Ligne 4 : les paires 2,7 en C2 et C5 permettent de retirer les 2 et 7 en C7."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L4</span></div><div class="schemaGrille130"><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C1"><span class="schemaIndice130">1</span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C2"><span class="schemaCands130"><span>2</span><span>7</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C3"><span class="schemaIndice130">3</span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C4"><span class="schemaCands130"><span>5</span><span>9</span></span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C5"><span class="schemaCands130"><span>2</span><span>7</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C6"><span class="schemaIndice130">4</span></div><div class="schemaCase130 schema-elimination130 schemaDerniereLigne130" data-case="L4C7"><span class="schemaCands130"><span class="schemaElimine130">2</span><span>5</span><span class="schemaElimine130">7</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C8"><span class="schemaIndice130">6</span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L4C9"><span class="schemaIndice130">8</span></div></div></div><figcaption>Les deux cellules bleues se partagent les chiffres 2 et 7.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Dans L4C2 et L4C5, la paire {2,7} réserve ces deux chiffres. L4C7, qui contenait {2,5,7}, se réduit à {5}.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_naked.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Hidden Pair — Paire cachée</summary>
+          <div class="techniqueContenu130">
+            <p>Deux chiffres n’apparaissent comme candidats que dans deux cellules d’une même unité. Ces deux cellules doivent les accueillir ; retirer leurs autres candidats.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:1;--schemaMax:540px" role="img" aria-label="Ligne 4 : les 3 et 8 ne figurent que dans les deux cellules bleues C2 et C5. Enlever 1 de C2 et 6 de C5."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L4</span></div><div class="schemaGrille130"><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C1"><span class="schemaIndice130">2</span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C2"><span class="schemaCands130"><span class="schemaElimine130">1</span><span>3</span><span>8</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C3"><span class="schemaIndice130">4</span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C4"><span class="schemaCands130"><span>1</span><span>6</span></span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C5"><span class="schemaCands130"><span>3</span><span class="schemaElimine130">6</span><span>8</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C6"><span class="schemaIndice130">5</span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C7"><span class="schemaCands130"><span>6</span><span>7</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C8"><span class="schemaIndice130">9</span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L4C9"><span class="schemaCands130"><span>1</span><span>7</span></span></div></div></div><figcaption>Les deux cellules bleues sont les seuls emplacements de 3 et 8.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Dans la ligne 4, 3 et 8 ne figurent qu’en C2 {1,3,8} et C5 {3,6,8}. Réduire les deux cellules à {3,8}.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_hidden.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Naked Triple — Triplet nu</summary>
+          <div class="techniqueContenu130">
+            <p>Trois cellules d’une unité contiennent au total seulement trois candidats distincts. Ces trois valeurs leur sont réservées. Les retirer des autres cellules.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:1;--schemaMax:540px" role="img" aria-label="Ligne 4 : C1, C3 et C6 réservent les chiffres 1,4,9. Retirer 9 de C4 et 1 de C7."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L4</span></div><div class="schemaGrille130"><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C1"><span class="schemaCands130"><span>1</span><span>4</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C2"><span class="schemaIndice130">2</span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C3"><span class="schemaCands130"><span>1</span><span>9</span></span></div><div class="schemaCase130 schema-elimination130 schemaDerniereLigne130" data-case="L4C4"><span class="schemaCands130"><span>3</span><span>5</span><span class="schemaElimine130">9</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C5"><span class="schemaIndice130">6</span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C6"><span class="schemaCands130"><span>4</span><span>9</span></span></div><div class="schemaCase130 schema-elimination130 schemaDerniereLigne130" data-case="L4C7"><span class="schemaCands130"><span class="schemaElimine130">1</span><span>3</span><span>5</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C8"><span class="schemaIndice130">7</span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L4C9"><span class="schemaIndice130">8</span></div></div></div><figcaption>Les trois cellules bleues réservent les chiffres 1, 4 et 9.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Les cellules L4C1 {1,4}, L4C3 {1,9} et L4C6 {4,9} réservent 1, 4 et 9. Retirer 9 de C4 et 1 de C7.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_naked.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Hidden Triple — Triplet caché</summary>
+          <div class="techniqueContenu130">
+            <p>Trois chiffres n’apparaissent, ensemble, que dans trois cellules d’une unité. Ces cellules devront recevoir ces chiffres, et aucun autre.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:1;--schemaMax:540px" role="img" aria-label="Ligne 4 : seuls C2, C5 et C6 accueillent les candidats 2,5,7. Supprimer 1,6,4 de ces cellules."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L4</span></div><div class="schemaGrille130"><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C1"><span class="schemaIndice130">3</span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C2"><span class="schemaCands130"><span class="schemaElimine130">1</span><span>2</span><span>5</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C3"><span class="schemaCands130"><span>1</span><span>6</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C4"><span class="schemaIndice130">8</span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C5"><span class="schemaCands130"><span>2</span><span class="schemaElimine130">6</span><span>7</span></span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L4C6"><span class="schemaCands130"><span class="schemaElimine130">4</span><span>5</span><span>7</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C7"><span class="schemaCands130"><span>1</span><span>4</span><span>6</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L4C8"><span class="schemaIndice130">9</span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L4C9"><span class="schemaCands130"><span>1</span><span>4</span></span></div></div></div><figcaption>Les chiffres 2, 5 et 7 ne figurent que dans les cellules bleues.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Dans la ligne 4, 2, 5 et 7 ne figurent que dans C2 {1,2,5}, C5 {2,6,7} et C6 {4,5,7}. Retirer 1, 6 et 4 respectivement.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_hidden.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Naked Quad — Quadruplet nu</summary>
+          <div class="techniqueContenu130">
+            <p>Quatre cellules d’une unité ne contiennent, au total, que quatre valeurs distinctes. Ces valeurs ne peuvent pas occuper d’autres cellules de cette unité.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:3;--schemaLignes:3;--schemaMax:300px" role="img" aria-label="Premier bloc : les quatre cellules bleues réservent 1,3,6,8. Retirer 1 et 6 de L3C1 et 8 de L3C2."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L1</span><span>L2</span><span>L3</span></div><div class="schemaGrille130"><div class="schemaCase130 schema-base130" data-case="L1C1"><span class="schemaCands130"><span>1</span><span>3</span></span></div><div class="schemaCase130" data-case="L1C2"><span class="schemaIndice130">2</span></div><div class="schemaCase130 schema-base130 schemaDerniereCol130" data-case="L1C3"><span class="schemaCands130"><span>3</span><span>6</span></span></div><div class="schemaCase130 schema-base130" data-case="L2C1"><span class="schemaCands130"><span>6</span><span>8</span></span></div><div class="schemaCase130 schema-base130" data-case="L2C2"><span class="schemaCands130"><span>1</span><span>8</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L2C3"><span class="schemaIndice130">4</span></div><div class="schemaCase130 schema-elimination130 schemaDerniereLigne130" data-case="L3C1"><span class="schemaCands130"><span class="schemaElimine130">1</span><span>5</span><span class="schemaElimine130">6</span><span>9</span></span></div><div class="schemaCase130 schema-elimination130 schemaDerniereLigne130" data-case="L3C2"><span class="schemaCands130"><span>5</span><span class="schemaElimine130">8</span><span>9</span></span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L3C3"><span class="schemaIndice130">7</span></div></div></div><figcaption>Un quadruplet nu dans un bloc 3 × 3.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Les quatre cellules bleues {1,3}, {3,6}, {6,8} et {1,8} réservent 1, 3, 6 et 8. Retirer 1 et 6 de L3C1, et 8 de L3C2.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_naked.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Hidden Quad — Quadruplet caché</summary>
+          <div class="techniqueContenu130">
+            <p>Quatre chiffres d’une unité sont confinés à quatre cellules. Toutes les valeurs étrangères à ces quatre chiffres peuvent être retirées de ces quatre cellules.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:3;--schemaLignes:3;--schemaMax:300px" role="img" aria-label="Premier bloc : quatre cellules contiennent tous les candidats 2,4,7,9. Retirer le 5 de L1C1 et le 8 de L1C3 et L3C1."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L1</span><span>L2</span><span>L3</span></div><div class="schemaGrille130"><div class="schemaCase130 schema-base130" data-case="L1C1"><span class="schemaCands130"><span>2</span><span>4</span><span class="schemaElimine130">5</span><span>9</span></span></div><div class="schemaCase130" data-case="L1C2"><span class="schemaIndice130">1</span></div><div class="schemaCase130 schema-base130 schemaDerniereCol130" data-case="L1C3"><span class="schemaCands130"><span>2</span><span>7</span><span class="schemaElimine130">8</span></span></div><div class="schemaCase130" data-case="L2C1"><span class="schemaCands130"><span>3</span><span>5</span></span></div><div class="schemaCase130 schema-base130" data-case="L2C2"><span class="schemaCands130"><span>4</span><span>7</span><span>9</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L2C3"><span class="schemaIndice130">6</span></div><div class="schemaCase130 schema-base130 schemaDerniereLigne130" data-case="L3C1"><span class="schemaCands130"><span>2</span><span>4</span><span>7</span><span class="schemaElimine130">8</span></span></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L3C2"><span class="schemaCands130"><span>3</span><span>8</span></span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L3C3"><span class="schemaCands130"><span>5</span><span>8</span></span></div></div></div><figcaption>Les quatre chiffres 2, 4, 7 et 9 sont confinés aux cellules bleues.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Dans ce bloc, 2, 4, 7 et 9 n’apparaissent que dans les quatre cellules bleues. Retirer les candidats étrangers : 5 en L1C1, 8 en L1C3 et L3C1.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_hidden.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <h3>Techniques avancées</h3>
+        <details>
+          <summary>X-Wing — Rectangle sur un chiffre</summary>
+          <div class="techniqueContenu130">
+            <p>Pour un même chiffre, deux lignes offrent chacune exactement deux positions possibles, alignées dans les deux mêmes colonnes. Ces colonnes recevront leur chiffre dans ces deux lignes, en diagonale. Retirer ce candidat du reste des deux colonnes. La technique fonctionne aussi en inversant lignes et colonnes.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:9;--schemaMax:480px" role="img" aria-label="X-Wing du 6 : lignes 2 et 7, colonnes 3 et 8. Les quatre 6 rouges des autres lignes sont éliminés."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L1</span><span>L2</span><span>L3</span><span>L4</span><span>L5</span><span>L6</span><span>L7</span><span>L8</span><span>L9</span></div><div class="schemaGrille130"><div class="schemaCase130" data-case="L1C1"></div><div class="schemaCase130" data-case="L1C2"></div><div class="schemaCase130 schema-elimination130 schemaBlocDroit130" data-case="L1C3"><span class="schemaCands130"><span class="schemaElimine130">6</span></span></div><div class="schemaCase130" data-case="L1C4"></div><div class="schemaCase130" data-case="L1C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C6"></div><div class="schemaCase130" data-case="L1C7"></div><div class="schemaCase130" data-case="L1C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L1C9"></div><div class="schemaCase130" data-case="L2C1"></div><div class="schemaCase130" data-case="L2C2"></div><div class="schemaCase130 schema-base130 schemaBlocDroit130" data-case="L2C3"><span class="schemaCands130"><span>6</span></span></div><div class="schemaCase130" data-case="L2C4"></div><div class="schemaCase130" data-case="L2C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L2C6"></div><div class="schemaCase130" data-case="L2C7"></div><div class="schemaCase130 schema-base130" data-case="L2C8"><span class="schemaCands130"><span>6</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L2C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L3C9"></div><div class="schemaCase130" data-case="L4C1"></div><div class="schemaCase130" data-case="L4C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C3"></div><div class="schemaCase130" data-case="L4C4"></div><div class="schemaCase130" data-case="L4C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C6"></div><div class="schemaCase130" data-case="L4C7"></div><div class="schemaCase130 schema-elimination130" data-case="L4C8"><span class="schemaCands130"><span class="schemaElimine130">6</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L4C9"></div><div class="schemaCase130" data-case="L5C1"></div><div class="schemaCase130" data-case="L5C2"></div><div class="schemaCase130 schema-elimination130 schemaBlocDroit130" data-case="L5C3"><span class="schemaCands130"><span class="schemaElimine130">6</span></span></div><div class="schemaCase130" data-case="L5C4"></div><div class="schemaCase130" data-case="L5C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L5C6"></div><div class="schemaCase130" data-case="L5C7"></div><div class="schemaCase130" data-case="L5C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L5C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L6C9"></div><div class="schemaCase130" data-case="L7C1"></div><div class="schemaCase130" data-case="L7C2"></div><div class="schemaCase130 schema-base130 schemaBlocDroit130" data-case="L7C3"><span class="schemaCands130"><span>6</span></span></div><div class="schemaCase130" data-case="L7C4"></div><div class="schemaCase130" data-case="L7C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C6"></div><div class="schemaCase130" data-case="L7C7"></div><div class="schemaCase130 schema-base130" data-case="L7C8"><span class="schemaCands130"><span>6</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L7C9"></div><div class="schemaCase130" data-case="L8C1"></div><div class="schemaCase130" data-case="L8C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C3"></div><div class="schemaCase130" data-case="L8C4"></div><div class="schemaCase130" data-case="L8C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C6"></div><div class="schemaCase130" data-case="L8C7"></div><div class="schemaCase130" data-case="L8C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L8C9"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C1"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C3"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C4"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C6"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C7"></div><div class="schemaCase130 schema-elimination130 schemaDerniereLigne130" data-case="L9C8"><span class="schemaCands130"><span class="schemaElimine130">6</span></span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L9C9"></div></div></div><figcaption>Chiffre étudié : 6. Toutes ses positions sur les lignes 2 et 7 sont indiquées ; seules quelques éliminations sont illustrées.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Dans les lignes 2 et 7, le 6 n’est possible qu’aux colonnes 3 et 8. Retirer le candidat 6 des colonnes 3 et 8 dans toutes les autres lignes.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_fishb.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>XY-Wing — Pivot et deux ailes</summary>
+          <div class="techniqueContenu130">
+            <p>Un pivot possède exactement les candidats X et Y. Il voit deux ailes, contenant exactement X et Z, puis Y et Z. Quel que soit le choix du pivot, au moins une aile doit valoir Z. Retirer Z de toute autre cellule qui voit les deux ailes.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:9;--schemaMax:480px" role="img" aria-label="XY-Wing : pivot L2C2 2,5 et ailes L2C6 2,7 et L5C2 5,7. Enlever 7 de L5C6."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L1</span><span>L2</span><span>L3</span><span>L4</span><span>L5</span><span>L6</span><span>L7</span><span>L8</span><span>L9</span></div><div class="schemaGrille130"><div class="schemaCase130" data-case="L1C1"></div><div class="schemaCase130" data-case="L1C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C3"></div><div class="schemaCase130" data-case="L1C4"></div><div class="schemaCase130" data-case="L1C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C6"></div><div class="schemaCase130" data-case="L1C7"></div><div class="schemaCase130" data-case="L1C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L1C9"></div><div class="schemaCase130" data-case="L2C1"></div><div class="schemaCase130 schema-pivot130" data-case="L2C2"><span class="schemaCands130"><span>2</span><span>5</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L2C3"></div><div class="schemaCase130" data-case="L2C4"></div><div class="schemaCase130" data-case="L2C5"></div><div class="schemaCase130 schema-base130 schemaBlocDroit130" data-case="L2C6"><span class="schemaCands130"><span>2</span><span>7</span></span></div><div class="schemaCase130" data-case="L2C7"></div><div class="schemaCase130" data-case="L2C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L2C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L3C9"></div><div class="schemaCase130" data-case="L4C1"></div><div class="schemaCase130" data-case="L4C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C3"></div><div class="schemaCase130" data-case="L4C4"></div><div class="schemaCase130" data-case="L4C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C6"></div><div class="schemaCase130" data-case="L4C7"></div><div class="schemaCase130" data-case="L4C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L4C9"></div><div class="schemaCase130" data-case="L5C1"></div><div class="schemaCase130 schema-base130" data-case="L5C2"><span class="schemaCands130"><span>5</span><span>7</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L5C3"></div><div class="schemaCase130" data-case="L5C4"></div><div class="schemaCase130" data-case="L5C5"></div><div class="schemaCase130 schema-elimination130 schemaBlocDroit130" data-case="L5C6"><span class="schemaCands130"><span>1</span><span class="schemaElimine130">7</span><span>9</span></span></div><div class="schemaCase130" data-case="L5C7"></div><div class="schemaCase130" data-case="L5C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L5C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L6C9"></div><div class="schemaCase130" data-case="L7C1"></div><div class="schemaCase130" data-case="L7C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C3"></div><div class="schemaCase130" data-case="L7C4"></div><div class="schemaCase130" data-case="L7C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C6"></div><div class="schemaCase130" data-case="L7C7"></div><div class="schemaCase130" data-case="L7C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L7C9"></div><div class="schemaCase130" data-case="L8C1"></div><div class="schemaCase130" data-case="L8C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C3"></div><div class="schemaCase130" data-case="L8C4"></div><div class="schemaCase130" data-case="L8C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C6"></div><div class="schemaCase130" data-case="L8C7"></div><div class="schemaCase130" data-case="L8C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L8C9"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C1"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C3"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C4"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C6"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C7"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L9C9"></div></div></div><figcaption>Pivot bleu foncé ; ailes bleu clair. Seules les cellules utiles sont détaillées.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Pivot L2C2 {2,5}, ailes L2C6 {2,7} et L5C2 {5,7}. L5C6 voit les deux ailes : retirer le candidat 7.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_wings.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>XYZ-Wing — Pivot à trois candidats</summary>
+          <div class="techniqueContenu130">
+            <p>Un pivot contient X, Y, Z et voit deux ailes {X,Z} et {Y,Z}. Au moins une des trois cellules devra valoir Z. Retirer Z de toute autre cellule qui voit à la fois le pivot et les deux ailes.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:9;--schemaMax:480px" role="img" aria-label="XYZ-Wing : pivot L2C2 2,5,7, ailes L2C6 2,7 et L1C1 5,7. Enlever 7 de L2C1."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L1</span><span>L2</span><span>L3</span><span>L4</span><span>L5</span><span>L6</span><span>L7</span><span>L8</span><span>L9</span></div><div class="schemaGrille130"><div class="schemaCase130 schema-base130" data-case="L1C1"><span class="schemaCands130"><span>5</span><span>7</span></span></div><div class="schemaCase130" data-case="L1C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C3"></div><div class="schemaCase130" data-case="L1C4"></div><div class="schemaCase130" data-case="L1C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C6"></div><div class="schemaCase130" data-case="L1C7"></div><div class="schemaCase130" data-case="L1C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L1C9"></div><div class="schemaCase130 schema-elimination130" data-case="L2C1"><span class="schemaCands130"><span>1</span><span class="schemaElimine130">7</span><span>9</span></span></div><div class="schemaCase130 schema-pivot130" data-case="L2C2"><span class="schemaCands130"><span>2</span><span>5</span><span>7</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L2C3"></div><div class="schemaCase130" data-case="L2C4"></div><div class="schemaCase130" data-case="L2C5"></div><div class="schemaCase130 schema-base130 schemaBlocDroit130" data-case="L2C6"><span class="schemaCands130"><span>2</span><span>7</span></span></div><div class="schemaCase130" data-case="L2C7"></div><div class="schemaCase130" data-case="L2C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L2C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L3C9"></div><div class="schemaCase130" data-case="L4C1"></div><div class="schemaCase130" data-case="L4C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C3"></div><div class="schemaCase130" data-case="L4C4"></div><div class="schemaCase130" data-case="L4C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C6"></div><div class="schemaCase130" data-case="L4C7"></div><div class="schemaCase130" data-case="L4C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L4C9"></div><div class="schemaCase130" data-case="L5C1"></div><div class="schemaCase130" data-case="L5C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L5C3"></div><div class="schemaCase130" data-case="L5C4"></div><div class="schemaCase130" data-case="L5C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L5C6"></div><div class="schemaCase130" data-case="L5C7"></div><div class="schemaCase130" data-case="L5C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L5C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L6C9"></div><div class="schemaCase130" data-case="L7C1"></div><div class="schemaCase130" data-case="L7C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C3"></div><div class="schemaCase130" data-case="L7C4"></div><div class="schemaCase130" data-case="L7C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C6"></div><div class="schemaCase130" data-case="L7C7"></div><div class="schemaCase130" data-case="L7C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L7C9"></div><div class="schemaCase130" data-case="L8C1"></div><div class="schemaCase130" data-case="L8C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C3"></div><div class="schemaCase130" data-case="L8C4"></div><div class="schemaCase130" data-case="L8C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C6"></div><div class="schemaCase130" data-case="L8C7"></div><div class="schemaCase130" data-case="L8C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L8C9"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C1"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C3"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C4"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C6"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C7"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L9C9"></div></div></div><figcaption>La cible rouge doit voir le pivot ET les deux ailes. Les autres cellules ne sont pas détaillées.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Pivot L2C2 {2,5,7}, ailes L2C6 {2,7} et L1C1 {5,7}. L2C1 voit les trois cellules : retirer le candidat 7.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_wings.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Swordfish — Trois lignes et trois colonnes</summary>
+          <div class="techniqueContenu130">
+            <p>Extension du X-Wing. Pour un chiffre, dans trois lignes distinctes, les positions possibles se trouvent toutes dans les trois mêmes colonnes (deux ou trois positions par ligne). Retirer ce chiffre des autres lignes de ces colonnes. L’inverse fonctionne aussi.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:9;--schemaMax:480px" role="img" aria-label="Swordfish du 9 : lignes 1,4,7 et colonnes 2,5,8. Retirer les 9 rouges des autres lignes."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L1</span><span>L2</span><span>L3</span><span>L4</span><span>L5</span><span>L6</span><span>L7</span><span>L8</span><span>L9</span></div><div class="schemaGrille130"><div class="schemaCase130" data-case="L1C1"></div><div class="schemaCase130 schema-base130" data-case="L1C2"><span class="schemaCands130"><span>9</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C3"></div><div class="schemaCase130" data-case="L1C4"></div><div class="schemaCase130 schema-base130" data-case="L1C5"><span class="schemaCands130"><span>9</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C6"></div><div class="schemaCase130" data-case="L1C7"></div><div class="schemaCase130" data-case="L1C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L1C9"></div><div class="schemaCase130" data-case="L2C1"></div><div class="schemaCase130" data-case="L2C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L2C3"></div><div class="schemaCase130" data-case="L2C4"></div><div class="schemaCase130 schema-elimination130" data-case="L2C5"><span class="schemaCands130"><span class="schemaElimine130">9</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L2C6"></div><div class="schemaCase130" data-case="L2C7"></div><div class="schemaCase130" data-case="L2C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L2C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C7"></div><div class="schemaCase130 schema-elimination130 schemaBlocBas130" data-case="L3C8"><span class="schemaCands130"><span class="schemaElimine130">9</span></span></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L3C9"></div><div class="schemaCase130" data-case="L4C1"></div><div class="schemaCase130" data-case="L4C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C3"></div><div class="schemaCase130" data-case="L4C4"></div><div class="schemaCase130 schema-base130" data-case="L4C5"><span class="schemaCands130"><span>9</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C6"></div><div class="schemaCase130" data-case="L4C7"></div><div class="schemaCase130 schema-base130" data-case="L4C8"><span class="schemaCands130"><span>9</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L4C9"></div><div class="schemaCase130" data-case="L5C1"></div><div class="schemaCase130" data-case="L5C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L5C3"></div><div class="schemaCase130" data-case="L5C4"></div><div class="schemaCase130" data-case="L5C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L5C6"></div><div class="schemaCase130" data-case="L5C7"></div><div class="schemaCase130" data-case="L5C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L5C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C1"></div><div class="schemaCase130 schema-elimination130 schemaBlocBas130" data-case="L6C2"><span class="schemaCands130"><span class="schemaElimine130">9</span></span></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L6C9"></div><div class="schemaCase130" data-case="L7C1"></div><div class="schemaCase130 schema-base130" data-case="L7C2"><span class="schemaCands130"><span>9</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C3"></div><div class="schemaCase130" data-case="L7C4"></div><div class="schemaCase130" data-case="L7C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C6"></div><div class="schemaCase130" data-case="L7C7"></div><div class="schemaCase130 schema-base130" data-case="L7C8"><span class="schemaCands130"><span>9</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L7C9"></div><div class="schemaCase130" data-case="L8C1"></div><div class="schemaCase130" data-case="L8C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C3"></div><div class="schemaCase130" data-case="L8C4"></div><div class="schemaCase130 schema-elimination130" data-case="L8C5"><span class="schemaCands130"><span class="schemaElimine130">9</span></span></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C6"></div><div class="schemaCase130" data-case="L8C7"></div><div class="schemaCase130" data-case="L8C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L8C9"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C1"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C3"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C4"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C6"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C7"></div><div class="schemaCase130 schema-elimination130 schemaDerniereLigne130" data-case="L9C8"><span class="schemaCands130"><span class="schemaElimine130">9</span></span></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L9C9"></div></div></div><figcaption>Chiffre étudié : 9. Toutes ses positions sur les lignes 1, 4 et 7 sont indiquées ; les suppressions rouges sont des exemples.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Pour le 9 : L1 → C2/C5, L4 → C5/C8, L7 → C2/C8. Retirer le candidat 9 des colonnes 2, 5 et 8 dans les six autres lignes.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_fishb.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+        <details>
+          <summary>Simple Coloring — Coloration à deux couleurs</summary>
+          <div class="techniqueContenu130">
+            <p>Choisir un chiffre. Dans chaque unité où il ne reste exactement que deux emplacements possibles pour ce chiffre, relier ces deux cellules et leur attribuer des couleurs opposées. Propager les couleurs dans un même réseau de liens. Une couleur représente les positions vraies, l’autre les fausses, sans savoir encore laquelle.</p>
+            <figure class="schemaTechnique130" style="--schemaColonnes:9;--schemaLignes:9;--schemaMax:480px" role="img" aria-label="Réseau du candidat 4 : liens forts entre L1C1 A, L1C6 B, L5C6 A et L5C3 B. La cible L2C3 voit L1C1 A et L5C3 B, donc retirer 4."><div class="schemaColonnes130"><span></span><span>C1</span><span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span><span>C7</span><span>C8</span><span>C9</span></div><div class="schemaCorps130"><div class="schemaLignes130"><span>L1</span><span>L2</span><span>L3</span><span>L4</span><span>L5</span><span>L6</span><span>L7</span><span>L8</span><span>L9</span></div><div class="schemaGrille130"><div class="schemaCase130 schema-groupeA130" data-case="L1C1"><span class="schemaCands130"><span>4</span><span class="schemaGroupe130">A</span></span></div><div class="schemaCase130" data-case="L1C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L1C3"></div><div class="schemaCase130" data-case="L1C4"></div><div class="schemaCase130" data-case="L1C5"></div><div class="schemaCase130 schema-groupeB130 schemaBlocDroit130" data-case="L1C6"><span class="schemaCands130"><span>4</span><span class="schemaGroupe130">B</span></span></div><div class="schemaCase130" data-case="L1C7"></div><div class="schemaCase130" data-case="L1C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L1C9"></div><div class="schemaCase130" data-case="L2C1"></div><div class="schemaCase130" data-case="L2C2"></div><div class="schemaCase130 schema-elimination130 schemaBlocDroit130" data-case="L2C3"><span class="schemaCands130"><span class="schemaElimine130">4</span></span></div><div class="schemaCase130" data-case="L2C4"></div><div class="schemaCase130" data-case="L2C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L2C6"></div><div class="schemaCase130" data-case="L2C7"></div><div class="schemaCase130" data-case="L2C8"><span class="schemaCands130"><span>4</span></span></div><div class="schemaCase130 schemaDerniereCol130" data-case="L2C9"><span class="schemaCands130"><span>4</span></span></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C2"><span class="schemaCands130"><span>4</span></span></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L3C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L3C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L3C9"></div><div class="schemaCase130" data-case="L4C1"></div><div class="schemaCase130" data-case="L4C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C3"></div><div class="schemaCase130" data-case="L4C4"></div><div class="schemaCase130" data-case="L4C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L4C6"></div><div class="schemaCase130" data-case="L4C7"></div><div class="schemaCase130" data-case="L4C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L4C9"></div><div class="schemaCase130" data-case="L5C1"></div><div class="schemaCase130" data-case="L5C2"></div><div class="schemaCase130 schema-groupeB130 schemaBlocDroit130" data-case="L5C3"><span class="schemaCands130"><span>4</span><span class="schemaGroupe130">B</span></span></div><div class="schemaCase130" data-case="L5C4"></div><div class="schemaCase130" data-case="L5C5"></div><div class="schemaCase130 schema-groupeA130 schemaBlocDroit130" data-case="L5C6"><span class="schemaCands130"><span>4</span><span class="schemaGroupe130">A</span></span></div><div class="schemaCase130" data-case="L5C7"></div><div class="schemaCase130" data-case="L5C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L5C9"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C1"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C3"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C4"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaBlocBas130" data-case="L6C6"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C7"></div><div class="schemaCase130 schemaBlocBas130" data-case="L6C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaBlocBas130" data-case="L6C9"></div><div class="schemaCase130" data-case="L7C1"></div><div class="schemaCase130" data-case="L7C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C3"></div><div class="schemaCase130" data-case="L7C4"></div><div class="schemaCase130" data-case="L7C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L7C6"></div><div class="schemaCase130" data-case="L7C7"></div><div class="schemaCase130" data-case="L7C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L7C9"></div><div class="schemaCase130" data-case="L8C1"></div><div class="schemaCase130" data-case="L8C2"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C3"><span class="schemaCands130"><span>4</span></span></div><div class="schemaCase130" data-case="L8C4"></div><div class="schemaCase130" data-case="L8C5"></div><div class="schemaCase130 schemaBlocDroit130" data-case="L8C6"></div><div class="schemaCase130" data-case="L8C7"></div><div class="schemaCase130" data-case="L8C8"></div><div class="schemaCase130 schemaDerniereCol130" data-case="L8C9"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C1"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C2"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C3"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C4"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C5"></div><div class="schemaCase130 schemaBlocDroit130 schemaDerniereLigne130" data-case="L9C6"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C7"></div><div class="schemaCase130 schemaDerniereLigne130" data-case="L9C8"></div><div class="schemaCase130 schemaDerniereCol130 schemaDerniereLigne130" data-case="L9C9"></div><span class="schemaLienH130" style="left:5.55556%;top:5.55556%;width:55.55556%"></span><span class="schemaLienV130" style="left:61.11111%;top:5.55556%;height:44.44444%"></span><span class="schemaLienH130" style="left:27.77778%;top:50.00000%;width:33.33333%"></span></div></div><figcaption>A (bleu) et B (violet) sont les deux couleurs. Les traits représentent les liens forts de la chaîne. Les autres candidats 4 sont partiellement représentés.</figcaption></figure>
+            <p class="exempleTechnique130"><strong>Exemple :</strong> Pour le 4, L1C1 (A) est lié à L1C6 (B), puis L5C6 (A) et L5C3 (B). L2C3 voit L1C1 (A) dans son bloc et L5C3 (B) dans sa colonne : une des deux couleurs est vraie, donc retirer son 4. Autre cas : si deux cellules de même couleur se voient, tous les candidats de cette couleur du réseau sont impossibles.</p>
+            <a class="lienTechnique130" href="https://hodoku.sourceforge.net/en/tech_col.php" target="_blank" rel="noopener noreferrer">Exemples illustrés sur HoDoKu (anglais, en ligne) ↗</a>
+          </div>
+        </details>
+      </div>
+      <div id="aideAnalyse130" class="modal-aide-body guideTechniques130" hidden>
+        <h3>Stats joueur</h3>
+        <details>
+          <summary>Compteurs et chronos</summary>
+          <div class="techniqueContenu130">
+            <p><strong>Chiffres placés :</strong> nombre de saisies de chiffres effectuées hors indices fixes. Ce compteur cumulé peut dépasser le nombre de cases effectivement remplies.</p>
+            <p><strong>Candidats manuels + / − :</strong> ajouts et suppressions faits à l’aide du crayon. <strong>Cands sélection / Tous cands :</strong> nombre de candidats ajoutés automatiquement par ces commandes ; le premier usage indique le temps de jeu écoulé au moment de leur première utilisation.</p>
+            <p><strong>Effacements :</strong> nombre de cellules dont le contenu ou les candidats ont été effacés avec les commandes d’effacement. <strong>Undo :</strong> nombre d’annulations. Les statistiques d’action sont cumulées, même lorsqu’une modification est annulée.</p>
+            <p><strong>Temps de jeu :</strong> durée de jeu effective. <strong>Temps total :</strong> temps écoulé depuis le début de la partie, pauses comprises. Le masquage des chronos ne modifie pas leur enregistrement.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Guesses du joueur</summary>
+          <div class="techniqueContenu130">
+            <p>Le jeu repère une hypothèse lorsque le joueur ajoute un candidat avec une couleur différente de la couleur par défaut. C’est une convention statistique, non une détection de son raisonnement. Le premier guess est enregistré en temps de jeu et en nombre de cases remplies par le joueur, hors indices de départ.</p>
+          </div>
+        </details>
+        <h3>Analyse de la grille</h3>
+        <details>
+          <summary>Bilan initial / restant</summary>
+          <div class="techniqueContenu130">
+            <p><strong>Cases à résoudre :</strong> nombre de cases vides au départ de chaque analyse. Les lignes suivantes indiquent combien sont résolues sans guess par le solveur, puis combien restent lorsque ses techniques logiques sont épuisées.</p>
+            <p><strong>Hypothèses (guesses) :</strong> nombre de choix de cellules pour lesquelles le solveur doit essayer une valeur. Ce compteur ne désigne pas le nombre de branches testées.</p>
+            <p>Les deux nombres de chaque ligne du bilan correspondent respectivement à l’analyse initiale et à l’analyse restante.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Guess et backtracking — hypothèses et retours en arrière</summary>
+          <div class="techniqueContenu130">
+            <p>Quand aucune technique connue du solveur ne lui permet de progresser, il choisit une cellule et essaie une de ses valeurs possibles. Il poursuit les déductions, revient en arrière si la branche mène à une contradiction, puis essaie une autre valeur.</p>
+            <p>Un guess n’est pas une preuve logique que le chiffre choisi est correct. D’autres techniques non implémentées pourraient permettre de continuer sans hypothèse.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Colonnes Initiale et Restante</summary>
+          <div class="techniqueContenu130">
+            <p><strong>Initiale :</strong> analyse de la grille avec ses seuls indices de départ.</p>
+            <p><strong>Restante :</strong> nouvelle analyse d’après les chiffres déjà placés ; les candidats et couleurs du joueur ne sont pas utilisés. « Actualiser l’analyse » recalcule ce bilan après modification de la grille.</p>
+            <p>Chaque valeur x / y indique le nombre d’applications de la technique avant le premier guess (x), puis pendant la recherche avec hypothèses (y). Le second nombre inclut les branches abandonnées. Une application peut éliminer plusieurs candidats ; ce n’est donc pas nécessairement un nombre de cases résolues.</p>
+            <p>La difficulté sur 10 est une estimation de notre solveur, pas une mesure absolue de la difficulté ressentie par chaque joueur.</p>
+          </div>
+        </details>
+      </div>
     </div>
   </div>
 
-  <!-- Modale Historique -->
-  <div id="fenetreHistorique" class="modal-aide" style="display:none;">
-    <div class="modal-aide-contenu" style="max-width: 900px; width: 92%;">
-      <div class="modal-aide-header">
-        <h2>Historique des parties</h2>
-        <button class="btn-fermer-aide" onclick="fermerHistoriqueModal()">✕</button>
-      </div>
-
-      <div class="modal-aide-body">
-        <div style="margin-bottom:12px;">
-          <label for="filtreHistoriqueNiveau">Filtre niveau :</label>
-          <select id="filtreHistoriqueNiveau" onchange="rafraichirHistoriqueModal()">
-            <option value="">Tous</option>
-          </select>
-        </div>
-
-        <div id="resumeHistorique" style="margin-bottom:12px; font-weight:bold;"></div>
-
-        <div style="max-height: 420px; overflow:auto; border:1px solid #ccc; padding:8px;">
-          <table id="tableHistorique" style="width:100%; border-collapse:collapse;">
-            <thead>
-              <tr>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Date</th>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Nom</th>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Type</th>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Niveau</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Temps de jeu</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Temps total</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Guess joueur</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">1er guess</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Undo</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Effacements</th>
-                <th style="text-align:left; border-bottom:1px solid #ccc; padding:6px;">Niveau solveur</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Guess solveur</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Logic loops</th>
-                <th style="text-align:right; border-bottom:1px solid #ccc; padding:6px;">Branches</th>
-               </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
+  <dialog id="bienvenue130" aria-labelledby="titreBienvenue130" style="box-sizing:border-box;width:min(90vw,420px);border:1px solid #999;border-radius:12px;padding:24px;text-align:center;background:#fff;color:#111">
+    <h2 id="titreBienvenue130" style="margin:0 0 12px;font-size:1.35rem">Mise à jour majeure</h2>
+    <p style="margin:0 0 20px">Bienvenue dans Sudoku V1.3.0.</p>
+    <form method="dialog"><button style="width:100%;min-height:44px" autofocus>Bon jeu !</button></form>
+  </dialog>
 
   <script src="sudoku_generator.js"></script>
-  <script src="sudoku_solver.js?v=120prod"></script>
-  <script src="sudoku_history.js?v=120prod"></script>
-  <script src="sudoku_history_import.js?v=120prod"></script>
-  <script src="sudoku_history_ui.js?v=120prod"></script>
+  <script src="sudoku_solver.js?v=130prod"></script>
+  <script src="sudoku_history.js?v=130prod"></script>
+  <script src="sudoku_history_import.js?v=130prod"></script>
+  <script src="sudoku_history_ui.js?v=130prod"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=120prod"></script>
+  <script src="sudoku.js?v=130prod"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
 <iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
 </div>
-<script src="sudoku_ocr_integration.js?v=111prod"></script>
+<script src="sudoku_ocr_integration.js?v=130prod"></script>
+<script src="navigation130.js?v=130prod"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);

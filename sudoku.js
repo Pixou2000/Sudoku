@@ -5,9 +5,9 @@ const canvas = document.getElementById("sudokuCanvas");
 const ctx = canvas.getContext("2d");
 const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
-    canvas.focus();
+    canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.2.0";
+const VERSION_APP = "v1.3.0";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -23,12 +23,16 @@ const VERSION_APP = "v1.2.0";
 //v1.0.6: Correction mineure sur affichage historique
 //v1.0.7: Verification solution unique avant de valider la grille de départ
 let tailleCell;
+let tailleGrille;
 
 // =====================================================
 // VARIABLES
 // =====================================================
 let caseSel = null;
 let selectedCells = new Set();
+let selectionMultiple130 = false;
+let selectionAvantGeste130 = null;
+let ajoutSelection130 = false;
 let drag = false;
 let tapTimer = null;
 
@@ -51,6 +55,7 @@ let tempsTotal = 0;
 let actifMs = 0;
 
 let statsSolveur = null;
+let statsPosition130 = null; // Analyse à la demande : jamais enregistrée dans l'historique.
 let grilleBibliotheque = null;
 const chargementBibliotheque = new Map();
 let selectionBibliothequeEnCours = false;
@@ -66,7 +71,7 @@ const VERSION_SAUVEGARDE = 1;
 let grilleCouleur = Array.from({ length: 9 }, () =>
     Array.from({ length: 9 }, () => [])
 );
-let couleurSelection = "rgba(255,200,200,0.5)";
+let couleurSelection = "#d43c35";
 let grilleFixe = Array.from({ length: 9 }, () => Array(9).fill(false));
 let modeCandidat = false;
 let grille = Array.from({ length: 9 }, () => Array(9).fill(0));
@@ -75,8 +80,75 @@ let grilleCand = Array.from({ length: 9 }, () =>
     Array.from({ length: 9 }, () => [])
 );
 
+// Paramètres personnels, indépendants des sauvegardes de parties.
+const CLE_PARAMETRES130 = "sudoku_parametres_v1";
+const CLES_AIDE130 = ["contradictions","effacementAuto","griserCompletes","surlignerIdentiques","surlignerZone"];
+const PARAMETRES_DEFAUT130 = Object.freeze({
+    sansAide: false,
+    contradictions: true,
+    effacementAuto: true,
+    griserCompletes: false,
+    surlignerIdentiques: true,
+    surlignerZone: true,
+    chronoJeu: true,
+    chronoTotal: true,
+    presentationCandidats: "positions"
+});
+function normaliserParametres130(data) {
+    const resultat = {...PARAMETRES_DEFAUT130};
+    if (!data || typeof data !== "object") return resultat;
+    for (const [cle, valeur] of Object.entries(PARAMETRES_DEFAUT130)) {
+        if (typeof valeur === "boolean" && typeof data[cle] === "boolean") resultat[cle] = data[cle];
+    }
+    if (["positions","ligne"].includes(data.presentationCandidats)) resultat.presentationCandidats = data.presentationCandidats;
+    if (resultat.sansAide) for(const cle of CLES_AIDE130) resultat[cle]=false;
+    return resultat;
+}
+function lireParametres130() {
+    try { return normaliserParametres130(JSON.parse(localStorage.getItem(CLE_PARAMETRES130))); }
+    catch (e) { console.warn("Paramètres illisibles",e); return {...PARAMETRES_DEFAUT130}; }
+}
+let parametres130 = lireParametres130();
+function sansAideJeu130() { return mode==="jeu" && parametres130.sansAide; }
+function analyseBloquee130() { return sansAideJeu130() && !partieGagnee; }
+function synchroniserModeSansAide130() {
+    const actif=sansAideJeu130();
+    document.getElementById("commandesJeu")?.classList.toggle("sansAide130",actif);
+    for(const id of ["commandesCandidats","outilsJeu130","btnEffacerCellule130","btnCandidatClavier"]) {
+        const e=document.getElementById(id);
+        if(e)e.hidden=actif;
+    }
+    const analyse=document.getElementById("analyseComparative130");
+    if(analyse)analyse.hidden=analyseBloquee130();
+    if(actif){
+        modeCandidat=false;
+        if(selectionMultiple130) reinitialiserSelection130();
+        selectedCells.clear(); // La cellule active reste sélectionnable.
+        const clavier=document.getElementById("clavier");
+        clavier?.classList.remove("mode-candidat");
+        clavier?.classList.add("mode-chiffre");
+        const crayon=document.getElementById("btnCandidatClavier");
+        crayon?.classList.remove("actif");
+        crayon?.classList.add("inactif");
+    }
+}
+function enregistrerParametres130(nouveaux) {
+    const valeurs = normaliserParametres130(nouveaux);
+    try { localStorage.setItem(CLE_PARAMETRES130,JSON.stringify(valeurs)); }
+    catch (e) { console.warn(e); alert("Impossible d’enregistrer les paramètres."); return false; }
+    parametres130 = valeurs;
+    afficherTimer();
+    mettreAJourClavier();
+    afficherStatsJeu();
+    dessinerTout();
+    return true;
+}
+
 // Variables pour Pointer Events
 let pointerStartCell = null;
+// En mode simple, un toucher qui se déplace est réservé au défilement natif.
+let pointDepartToucher130 = null;
+const seuilToucher130 = 8; // pixels CSS
 let dragSelection = false;
 let lastTapTime = 0;
 let lastTapCell = null;
@@ -84,27 +156,146 @@ let lastTapCell = null;
 // =====================================================
 // INITIALISATION
 // =====================================================
-function ajusterCanvas() {
-    const marge = 40;
-    let largeurMax = window.innerWidth * 0.62;
-    let hauteurMax = window.innerHeight * 0.58;
-
-    let taille = Math.min(largeurMax, hauteurMax) - marge;
-    taille = window.innerWidth <= 760 ? Math.min(window.innerWidth - 16, 620) : Math.max(320, Math.min(taille, 620));
-    taille = Math.floor(taille);
-
-    canvas.width = taille;
-    canvas.height = taille;
-
-    tailleCell = taille / 9;
+function ajusterCanvas(limiteLargeur=Infinity) {
+    const largeurDisponible = document.getElementById("partie130")?.clientWidth || window.innerWidth - 16;
+    const largeur = Math.min(largeurDisponible,1180,limiteLargeur);
+    const hauteur = window.visualViewport?.height || window.innerHeight;
+    const grand = window.innerWidth > 850;
+    // Réserver la place des quatre rangées de clavier en mode portrait.
+    const maxLargeur = grand ? largeur - (sansAideJeu130()?262:422) : largeur;
+    const maxHauteur = grand ? hauteur - 92 : hauteur - 265;
+    tailleGrille = Math.floor(Math.max(Math.min(220,maxLargeur),Math.min(maxLargeur,maxHauteur,620)));
+    const ratio = Math.max(1,window.devicePixelRatio || 1);
+    tailleCell = tailleGrille / 9;
+    canvas.style.width = tailleGrille + "px";
+    canvas.style.height = tailleGrille + "px";
+    const pixels = Math.round(tailleGrille * ratio);
+    if(canvas.width!==pixels) canvas.width=pixels;
+    if(canvas.height!==pixels) canvas.height=pixels;
+    ctx.setTransform(canvas.width/tailleGrille,0,0,canvas.height/tailleGrille,0,0);
 }
 
-ajusterCanvas();
-
-window.addEventListener("resize", () => {
+// Le défilement dédié ne concerne que l'iPhone, pas l'iPad ni le Mac.
+function telephoneSelection130() {
+    return /iPhone|iPod/i.test(navigator.userAgent || "") ||
+        (navigator.maxTouchPoints > 0 && window.matchMedia?.("(pointer: coarse)").matches &&
+            Math.min(window.screen?.width || Infinity,window.screen?.height || Infinity)<600);
+}
+const zoneDefilement130 = document.getElementById("partie130");
+const railDefilement130 = document.getElementById("railDefilement130");
+const curseurDefilement130 = document.getElementById("curseurDefilement130");
+let priseRail130=null, signatureRail130="", attenteRail130=false;
+function maximumDefilement130() {
+    return Math.max(0,(zoneDefilement130.scrollHeight||0)-(zoneDefilement130.clientHeight||0));
+}
+function geometrieRail130() {
+    const rect=railDefilement130.getBoundingClientRect();
+    const hauteur=rect.height||0;
+    const maximum=maximumDefilement130();
+    const taille=Math.min(hauteur,Math.max(36,hauteur*(zoneDefilement130.clientHeight||0)/Math.max(1,zoneDefilement130.scrollHeight||0)));
+    const trajet=Math.max(0,hauteur-taille);
+    const position=maximum?trajet*(zoneDefilement130.scrollTop||0)/maximum:0;
+    return {rect,maximum,taille,trajet,position};
+}
+function dessinerRail130() {
+    if(!railDefilement130 || railDefilement130.hidden)return;
+    const {maximum,taille,position}=geometrieRail130();
+    curseurDefilement130.style.height=taille+"px";
+    curseurDefilement130.style.top=position+"px";
+    railDefilement130.setAttribute("aria-valuenow",String(maximum?Math.round(100*(zoneDefilement130.scrollTop||0)/maximum):0));
+}
+function signatureDisposition130() {
+    return [window.innerWidth,window.visualViewport?.height||window.innerHeight,
+        zoneDefilement130.hidden,zoneDefilement130.clientWidth,zoneDefilement130.clientHeight,
+        zoneDefilement130.scrollHeight].join("/");
+}
+function actualiserDispositionRail130() {
+    const actif=telephoneSelection130()&&!zoneDefilement130.hidden;
+    document.documentElement?.classList.toggle("pageJeuTelephone130",actif);
+    zoneDefilement130.classList.toggle("jeuTelephone130",actif);
+    if(!actif) {
+        zoneDefilement130.classList.remove("railVisible130");
+        railDefilement130.hidden=true;priseRail130=null;
+        ajusterCanvas();
+        signatureRail130=signatureDisposition130();
+        return;
+    }
+    const hauteur=(window.visualViewport?.height||window.innerHeight)+"px";
+    zoneDefilement130.style.setProperty?.("--hauteurVue130",hauteur);
+    railDefilement130.style.setProperty?.("--hauteurVue130",hauteur);
+    const ancien=zoneDefilement130.scrollTop||0;
+    zoneDefilement130.classList.remove("railVisible130");
     ajusterCanvas();
+    let visible=maximumDefilement130()>1;
+    if(visible) {
+        zoneDefilement130.classList.add("railVisible130");
+        ajusterCanvas();
+        if(maximumDefilement130()<=1) {
+            // Si la réduction de la grille a suffi, récupérer la place
+            // du rail sans agrandir à nouveau la grille.
+            const largeurReduite=zoneDefilement130.clientWidth;
+            zoneDefilement130.classList.remove("railVisible130");
+            ajusterCanvas(largeurReduite);
+            visible=maximumDefilement130()>1;
+            if(visible){zoneDefilement130.classList.add("railVisible130");ajusterCanvas();}
+        }
+    }
+    zoneDefilement130.scrollTop=visible?Math.min(ancien,maximumDefilement130()):0;
+    railDefilement130.hidden=!visible;
+    if(!visible)priseRail130=null;
+    dessinerRail130();
+    signatureRail130=signatureDisposition130();
+}
+function rafraichirDispositionJeu130() {
+    synchroniserModeSansAide130();
+    actualiserDispositionRail130();
     dessinerTout();
+}
+function defilerRail130(y,prise) {
+    const {rect,maximum,trajet}=geometrieRail130();
+    if(trajet>0)zoneDefilement130.scrollTop=Math.max(0,Math.min(1,(y-rect.top-prise)/trajet))*maximum;
+    dessinerRail130();
+}
+railDefilement130.addEventListener("pointerdown",e=>{
+    if(railDefilement130.hidden||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+    e.preventDefault();
+    const {rect,position,taille}=geometrieRail130();
+    const y=e.clientY-rect.top;
+    priseRail130={id:e.pointerId,decalage:y>=position&&y<=position+taille?y-position:taille/2};
+    railDefilement130.setPointerCapture?.(e.pointerId);
+    defilerRail130(e.clientY,priseRail130.decalage);
 });
+railDefilement130.addEventListener("pointermove",e=>{
+    if(!priseRail130||priseRail130.id!==e.pointerId)return;
+    e.preventDefault();defilerRail130(e.clientY,priseRail130.decalage);
+});
+for(const evt of ["pointerup","pointercancel","lostpointercapture"])
+    railDefilement130.addEventListener(evt,e=>{if(priseRail130?.id===e.pointerId)priseRail130=null;});
+railDefilement130.addEventListener("keydown",e=>{
+    let pos=zoneDefilement130.scrollTop||0;
+    const pas=zoneDefilement130.clientHeight*.8;
+    switch(e.key){
+        case "ArrowUp":pos-=40;break;case "ArrowDown":pos+=40;break;
+        case "PageUp":pos-=pas;break;case "PageDown":pos+=pas;break;
+        case "Home":pos=0;break;case "End":pos=maximumDefilement130();break;default:return;
+    }
+    e.preventDefault();zoneDefilement130.scrollTop=Math.max(0,Math.min(maximumDefilement130(),pos));dessinerRail130();
+});
+zoneDefilement130.addEventListener("scroll",dessinerRail130);
+if(typeof ResizeObserver!=="undefined") {
+    const observateur=new ResizeObserver(()=>{
+        if(!telephoneSelection130()||zoneDefilement130.hidden||attenteRail130||signatureDisposition130()===signatureRail130)return;
+        attenteRail130=true;
+        requestAnimationFrame(()=>{
+            attenteRail130=false;
+            if(!zoneDefilement130.hidden && signatureDisposition130()!==signatureRail130)rafraichirDispositionJeu130();
+        });
+    });
+    for(const element of [zoneDefilement130,document.getElementById("jeu"),document.getElementById("zoneStats"),document.getElementById("nomPartie")])if(element)observateur.observe(element);
+}
+ajusterCanvas();
+window.addEventListener("resize",rafraichirDispositionJeu130);
+window.visualViewport?.addEventListener("resize",rafraichirDispositionJeu130);
 
 function afficherVersionApp() {
     const zone = document.getElementById("versionApp");
@@ -113,8 +304,17 @@ function afficherVersionApp() {
     }
 }
 
+function afficherRubriqueAide130(rubrique) {
+    for(const [cle,nom] of [["utilisation","Utilisation"],["techniques","Techniques"],["analyse","Analyse"]]) {
+        const actif=rubrique===cle;
+        document.getElementById("aide"+nom+"130").hidden=!actif;
+        document.getElementById("ongletAide"+nom+"130").setAttribute("aria-pressed",String(actif));
+    }
+    document.getElementById("conteneurAide130").scrollTop=0;
+}
 function ouvrirAide() {
     document.getElementById("fenetreAide").style.display = "flex";
+    afficherRubriqueAide130("utilisation");
 }
 
 function fermerAide() {
@@ -127,27 +327,26 @@ window.addEventListener("click", function (e) {
         fermerAide();
     }
 
-    const modalHistorique = document.getElementById("fenetreHistorique");
-    if (e.target === modalHistorique) {
-        fermerHistoriqueModal();
-    }
 });
 
 // =====================================================
 // DESSIN
 // =====================================================
 function dessinerTout() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    synchroniserModeSansAide130();
+    ctx.clearRect(0, 0, tailleGrille, tailleGrille);
 
     dessinerCouleurs();
     dessinerSurlignage();
-    dessinerSelectionMultiple();
     dessinerGrille();
     dessinerCandidats();
     dessinerChiffres();
     dessinerSelection();
 
     dessinerVictoire();
+    mettreAJourChiffresCompletes130();
+    actualiserStatutAnalyse130();
+    if (typeof planifierSauvegarde130 === "function") planifierSauvegarde130();
 }
 
 function dessinerGrille() {
@@ -159,12 +358,12 @@ function dessinerGrille() {
 
         ctx.beginPath();
         ctx.moveTo(p, 0);
-        ctx.lineTo(p, canvas.height);
+        ctx.lineTo(p, tailleGrille);
         ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(0, p);
-        ctx.lineTo(canvas.width, p);
+        ctx.lineTo(tailleGrille, p);
         ctx.stroke();
     }
 
@@ -175,25 +374,25 @@ function dessinerGrille() {
 
         ctx.beginPath();
         ctx.moveTo(p, 0);
-        ctx.lineTo(p, canvas.height);
+        ctx.lineTo(p, tailleGrille);
         ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(0, p);
-        ctx.lineTo(canvas.width, p);
+        ctx.lineTo(tailleGrille, p);
         ctx.stroke();
     }
 }
 
 function dessinerSurlignage() {
-    if (!caseSel) return;
+    if (!caseSel || !parametres130.surlignerZone) return;
     let l = caseSel.l;
     let c = caseSel.c;
 
     ctx.fillStyle = "rgba(200,200,200,0.4)";
 
-    ctx.fillRect(0, l * tailleCell, canvas.width, tailleCell);
-    ctx.fillRect(c * tailleCell, 0, tailleCell, canvas.height);
+    ctx.fillRect(0, l * tailleCell, tailleGrille, tailleCell);
+    ctx.fillRect(c * tailleCell, 0, tailleCell, tailleGrille);
 
     let blocL = Math.floor(l / 3) * 3;
     let blocC = Math.floor(c / 3) * 3;
@@ -219,7 +418,7 @@ function dessinerChiffres() {
                 let x = c * tailleCell + tailleCell / 2;
                 let y = l * tailleCell + tailleCell / 2;
 
-                if (!estValidePlacement(l, c, n)) {
+                if ((mode === "preparation" || parametres130.contradictions) && !estValidePlacement(l, c, n)) {
                     ctx.fillStyle = "red";
                     const taillePolice = Math.floor(tailleCell * 0.7);
                     ctx.font = `${taillePolice}px Arial`;
@@ -248,67 +447,67 @@ function dessinerChiffres() {
 }
 
 function dessinerCandidats() {
-    if (candidatsMasques) return;
-    ctx.font = "14px 'Patrick Hand'";
+    if (candidatsMasques || sansAideJeu130()) return;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
     for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
-            if (grille[l][c] === 0) {
-                for (let cand of grilleCand[l][c]) {
-                    let n = cand.n;
+            if (grille[l][c] !== 0 || !grilleCand[l][c].length) continue;
+            const liste = grilleCand[l][c];
+            const ligne = parametres130.presentationCandidats === "ligne";
+            // En ligne : espacement centré, adapté au nombre de candidats.
+            const ordonnes = ligne ? liste.slice().sort((a,b)=>a.n-b.n) : liste;
+            const pas = Math.min(tailleCell * 0.24, tailleCell * 0.91 / ordonnes.length);
+            ctx.font = ligne ? Math.max(8,Math.min(18,Math.floor(tailleCell * 0.34))) + "px 'Patrick Hand'" : Math.max(9,Math.floor(tailleCell * 0.30)) + "px 'Patrick Hand'";
 
-                    let posX = (n - 1) % 3;
-                    let posY = Math.floor((n - 1) / 3);
-
-                    let x = c * tailleCell + posX * (tailleCell / 3) + tailleCell / 6;
-                    let y = l * tailleCell + posY * (tailleCell / 3) + tailleCell / 6;
-
-                    if (estValidePlacement(l, c, n)) {
-                        ctx.fillStyle = cand.c;
-                    } else {
-                        ctx.fillStyle = couleurCandidatErreur;
-                    }
-
-                    ctx.fillText(n, x, y);
-                }
-            }
+            ordonnes.forEach((cand,i) => {
+                const n = cand.n;
+                const x = ligne ? (c + 0.5) * tailleCell + (i-(ordonnes.length-1)/2)*pas
+                    : c * tailleCell + ((n-1)%3) * tailleCell/3 + tailleCell/6;
+                const y = ligne ? (l + 0.5) * tailleCell
+                    : l * tailleCell + Math.floor((n-1)/3)*tailleCell/3 + tailleCell/6;
+                ctx.fillStyle = (mode === "preparation" || parametres130.contradictions) && !estValidePlacement(l,c,n)
+                    ? couleurCandidatErreur : cand.c;
+                if (ligne) ctx.fillText(n,x,y,pas*0.9);
+                else ctx.fillText(n,x,y);
+            });
         }
     }
 }
 
-function dessinerSelection() {
-    if (!caseSel) return;
-    ctx.strokeStyle = "red";
-    ctx.lineWidth = 3;
-
-    ctx.strokeRect(
-        caseSel.c * tailleCell,
-        caseSel.l * tailleCell,
-        tailleCell,
-        tailleCell
-    );
+function couleurContour130() {
+    // L'ancienne couleur par défaut était un fond rose translucide.
+    return couleurSelection === "rgba(255,200,200,0.5)" ? "#d43c35" : couleurSelection;
 }
 
-function dessinerSelectionMultiple() {
-    if (selectedCells.size <= 1) return;
-
-    ctx.fillStyle = couleurSelection;
-
-    selectedCells.forEach(key => {
-        let [l, c] = key.split("_").map(Number);
-
-        ctx.fillRect(
-            c * tailleCell,
-            l * tailleCell,
-            tailleCell,
-            tailleCell
-        );
-    });
+function dessinerSelection() {
+    const cellules = getCellsSelectionnees();
+    if (!cellules.length) return;
+    const ensemble = new Set(cellules.map(({l,c})=>keyCell(l,c)));
+    ctx.strokeStyle = sansAideJeu130() ? "#444" : couleurContour130();
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    const bord = (x1,y1,x2,y2) => {
+        // Ne pas couper les contours situés au bord du canvas.
+        const limite = v=>Math.max(1.5,Math.min(tailleGrille-1.5,v));
+        ctx.moveTo(limite(x1),limite(y1));
+        ctx.lineTo(limite(x2),limite(y2));
+    };
+    for (const {l,c} of cellules) {
+        const x=c*tailleCell,y=l*tailleCell,w=tailleCell;
+        if(!ensemble.has(keyCell(l-1,c))) bord(x,y,x+w,y);
+        if(!ensemble.has(keyCell(l+1,c))) bord(x,y+w,x+w,y+w);
+        if(!ensemble.has(keyCell(l,c-1))) bord(x,y,x,y+w);
+        if(!ensemble.has(keyCell(l,c+1))) bord(x+w,y,x+w,y+w);
+    }
+    ctx.stroke();
 }
 
 function dessinerCouleurs() {
+    if (sansAideJeu130()) return;
     for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
             const couleurs = grilleCouleur[l][c];
@@ -388,6 +587,7 @@ function dessinerCouleurs() {
 }
 
 function colorerSelection() {
+    if (sansAideJeu130()) return;
     const cellules = getCellsSelectionnees();
 
     cellules.forEach(({ l, c }) => {
@@ -395,6 +595,7 @@ function colorerSelection() {
         ajouterCouleurCellule(l, c, couleurCellule);
     });
 
+    viderSelectionApresAction130();
     dessinerTout();
 }
 
@@ -404,155 +605,33 @@ function dessinerVictoire() {
     if (!partieGagnee) return;
 
     ctx.fillStyle = "rgba(120, 220, 120, 0.28)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, tailleGrille, tailleGrille);
 
     ctx.fillStyle = "rgba(0, 120, 0, 0.95)";
     ctx.font = "bold 56px Arial";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Gagné !", canvas.width / 2, canvas.height / 2);
+    ctx.fillText("Gagné !", tailleGrille / 2, tailleGrille / 2);
 }
 
 // =====================================================
 // SAVE / LOAD
 // =====================================================
-function sauverPartie() {
-    const timerEtaitActif = (mode === "jeu" && !partieGagnee && timerDepart !== null);
-
-    if (mode === "jeu") {
-        arreterTimer();
-    }
-
-let nomParDefaut = nomSauvegarde;
-
-// si c’est la première sauvegarde (nom encore "sudoku")
-if (nomSauvegarde === "sudoku") {
-    nomParDefaut = dateFormatSauvegarde();
-}
-
-    let nom = prompt("Nom de la sauvegarde :", nomParDefaut);
-
-        if (!nom) {
-            if (timerEtaitActif) demarrerTimer();
-            return;
-        }
-
-        nomSauvegarde = nom;
-        afficherNomPartie();
-
-    const data = construireDonneesSauvegarde();
-
-    const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = nomSauvegarde + ".json";
-    a.click();
-
-    URL.revokeObjectURL(url);
-
-    if (timerEtaitActif) {
-        demarrerTimer();
-    }
-}
-
-function chargerPartie(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-
-    reader.onload = function (e) {
-        try {
-            const data = JSON.parse(e.target.result);
-
-            grille = data.grille ?? Array.from({ length: 9 }, () => Array(9).fill(0));
-            grilleCand = data.grilleCand ?? Array.from({ length: 9 }, () =>
-                Array.from({ length: 9 }, () => [])
-            );
-            grilleFixe = data.grilleFixe ?? Array.from({ length: 9 }, () => Array(9).fill(false));
-            grilleCouleur = data.grilleCouleur ?? Array.from({ length: 9 }, () =>
-            Array.from({ length: 9 }, () => [])
-            );
-
-            mode = data.mode ?? "preparation";
-            modeCandidat = data.modeCandidat ?? false;
-
-            arreterTimer();
-            tempsEcoule = data.tempsEcoule ?? 0;
-            actifMs = tempsEcoule * 1000;
-            tempsTotal = data.tempsTotal ?? tempsEcoule;
-            debutTotal = null;
-            candidatsMasques = data.candidatsMasques ?? false;
-            couleurCandidat = data.couleurCandidat ?? "grey";
-            couleurSelection = data.couleurSelection ?? "rgba(255,200,200,0.5)";
-            couleurCellule = data.couleurCellule ?? "#ffcccc";
-
-            grilleBibliotheque = data.grilleBibliotheque ?? null;
-            statsSolveur = data.statsSolveur ?? null;
-            statsJeu = {
-                ...creerStatsJeuParDefaut(),
-                ...(data.statsJeu ?? {})
-            };
-            guessActif = false;
-            partieGagnee = data.partieGagnee ?? false;
-            debutTotal = mode === "jeu" && !partieGagnee ? (data.debutTotal ?? Date.now() - tempsTotal * 1000) : null;
-
-            if (data.nom) {
-                nomSauvegarde = data.nom;
-            } else {
-                nomSauvegarde = "sudoku";
-            }
-            afficherNomPartie();
-            const infoNiveauCharge = extraireInfosNiveauDepuisNom(nomSauvegarde);
-            definirNiveauPartie(grilleBibliotheque?.id ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
-
-            selectedCells.clear();
-            caseSel = null;
-            pileUndo = [];
-            drag = false;
-            pointerStartCell = null;
-            dragSelection = false;
-            longPress = false;
-            clearTimeout(pressTimer);
-
-            if (mode === "jeu") {
-                document.getElementById("btnValider").style.display = "none";
-                document.getElementById("infoMode").style.display = "inline";
-            } else {
-                document.getElementById("btnValider").style.display = "inline";
-                document.getElementById("infoMode").style.display = "none";
-            }
-
-            afficherBoutonCandidats();
-
-            arreterTimer();
-            afficherTimer();
-
-            if (mode === "jeu" && !partieGagnee) {
-                demarrerTimer();
-            }
-
-            verifierGrille();
-            mettreAJourClavier();
-            afficherStatsSolveur();
-            afficherStatsJeu();
-            dessinerTout();
-        } catch (err) {
-            alert("Fichier de sauvegarde invalide");
-            console.error(err);
-        } finally {
-            event.target.value = "";
-        }
-    };
-
-    reader.readAsText(file);
-}
+function sauverPartie(){const data=construireDonneesSauvegarde();data.pileUndo=pileUndo;data.partieId=actif130;data.savedAt=Date.now();exporter130(data);}
+function chargerPartie(event){const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{importer130(JSON.parse(reader.result));}catch(e){alert('Fichier de sauvegarde invalide : '+e.message);}finally{event.target.value='';}};reader.readAsText(file);}
 
 function afficherNomPartie() {
-    document.getElementById("nomPartie").textContent = "Partie : " + (grilleBibliotheque ? (grilleBibliotheque.id || nomSauvegarde) + " — " + texteNoteSudokuJS(grilleBibliotheque) : nomSauvegarde);
+    // Réduire uniquement le nom affiché des grilles de bibliothèque.
+    // Les noms enregistrés, les tentatives et l'identifiant restent inchangés.
+    let nomAffiche = nomSauvegarde;
+    const id = grilleBibliotheque?.id;
+    if (typeof id === "string" && id && nomAffiche.startsWith(id)) {
+        const suffixe = nomAffiche.slice(id.length).match(/^-(?:facile|moyen|difficile|expert)( \(\d+\))?$/i);
+        if (suffixe) nomAffiche = id + (suffixe[1] || "");
+    }
+    document.getElementById("nomPartie").textContent = grilleBibliotheque
+        ? nomAffiche + " — " + texteNoteSudokuJS(grilleBibliotheque)
+        : nomAffiche;
 }
 
 function construireDonneesSauvegarde() {
@@ -569,6 +648,7 @@ function construireDonneesSauvegarde() {
         mode: mode,
         modeCandidat: modeCandidat,
         tempsEcoule: tempsEcoule,
+        tempsJeuMs: actifMs + (timerDepart === null ? 0 : Math.max(0, Date.now() - timerDepart)),
         tempsTotal: tempsTotal,
         debutTotal: debutTotal,
         candidatsMasques: candidatsMasques,
@@ -594,9 +674,9 @@ function sauvegardeLocaleSilencieuse() {
     }
 }
 
-function chargerAutosaveLocale() {
+function chargerAutosaveLocale(donnees = null) {
     try {
-        const brut = localStorage.getItem("sudoku_autosave");
+        const brut = donnees ? JSON.stringify(donnees) : localStorage.getItem("sudoku_autosave");
         if (!brut) return;
 
         const data = JSON.parse(brut);
@@ -614,16 +694,18 @@ function chargerAutosaveLocale() {
 
         arreterTimer();
             tempsEcoule = data.tempsEcoule ?? 0;
-            actifMs = tempsEcoule * 1000;
+            actifMs = Number.isFinite(data.tempsJeuMs) ? data.tempsJeuMs : tempsEcoule * 1000;
             tempsTotal = data.tempsTotal ?? tempsEcoule;
             debutTotal = null;
             candidatsMasques = data.candidatsMasques ?? false;
         couleurCandidat = data.couleurCandidat ?? "grey";
-        couleurSelection = data.couleurSelection ?? "rgba(255,200,200,0.5)";
+        couleurSelection = data.couleurSelection ?? "#d43c35";
         couleurCellule = data.couleurCellule ?? "#ffcccc";
+        synchroniserPalettes130();
 
         grilleBibliotheque = data.grilleBibliotheque ?? null;
             statsSolveur = data.statsSolveur ?? null;
+        statsPosition130 = null;
         statsJeu = {
             ...creerStatsJeuParDefaut(),
             ...(data.statsJeu ?? {})
@@ -639,8 +721,9 @@ function chargerAutosaveLocale() {
         definirNiveauPartie(grilleBibliotheque?.id ? "classique" : infoNiveauCharge.typeNiveau, grilleBibliotheque?.classe ?? infoNiveauCharge.niveau);
 
         selectedCells.clear();
+        reinitialiserSelection130();
         caseSel = null;
-        pileUndo = [];
+        pileUndo = Array.isArray(data.pileUndo) ? data.pileUndo : [];
         drag = false;
         pointerStartCell = null;
         dragSelection = false;
@@ -700,6 +783,9 @@ function dateFormatSauvegarde() {
 // MINUTERIE
 // =====================================================
 function formaterTemps(totalSecondes) {
+    totalSecondes = Math.max(0, Math.floor(totalSecondes));
+    if (totalSecondes >= 86400) return `${Math.floor(totalSecondes/86400)} j ${Math.floor(totalSecondes%86400/3600)} h ${Math.floor(totalSecondes%3600/60)} min`;
+    if (totalSecondes >= 3600) return `${Math.floor(totalSecondes/3600)} h ${Math.floor(totalSecondes%3600/60)} min`;
     let minutes = Math.floor(totalSecondes / 60);
     let secondes = totalSecondes % 60;
 
@@ -718,6 +804,8 @@ function afficherTimer() {
     actualiserTemps();
     document.getElementById("timer").textContent = formaterTemps(tempsEcoule);
     document.getElementById("timerTotal").textContent = formaterTemps(tempsTotal);
+    document.getElementById("chronoJeu130").hidden = !parametres130.chronoJeu;
+    document.getElementById("chronoTotal130").hidden = !parametres130.chronoTotal;
 }
 function demarrerTimer() {
     if (mode !== "jeu" || partieGagnee) return;
@@ -740,6 +828,7 @@ function reinitialiserTimer() {
     afficherTimer();
 }
 function synchroniserTimer() {
+    if (document.getElementById("partie130")?.hidden) return;
     if (mode !== "jeu" || partieGagnee || debutTotal === null) return;
     if (document.hidden || !document.hasFocus()) {
         if (timerDepart !== null) actifMs += Math.max(0, Date.now() - timerDepart);
@@ -754,6 +843,7 @@ function afficherBoutonCandidats() {
     document.getElementById("btnCandidat").textContent = candidatsMasques ? "Afficher candidats" : "Masquer candidats";
 }
 function toggleVisibiliteCandidats() {
+    if (sansAideJeu130()) return;
     candidatsMasques = !candidatsMasques;
     afficherBoutonCandidats();
     dessinerTout();
@@ -763,6 +853,7 @@ function toggleVisibiliteCandidats() {
 // LOGIQUE SUDOKU
 // =====================================================
 function nouvelleGrille() {
+    nouvelleIdentite130();
     grilleBibliotheque = null;
     for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
@@ -778,6 +869,7 @@ function nouvelleGrille() {
     modeCandidat = false;
     caseSel = null;
     selectedCells.clear();
+    reinitialiserSelection130();
     pileUndo = [];
 
     drag = false;
@@ -801,6 +893,7 @@ function nouvelleGrille() {
     reinitialiserInfosHistoriquePartie();
 
     statsSolveur = null;
+    statsPosition130 = null;
     afficherStatsSolveur();
 
     mettreAJourClavier();
@@ -812,6 +905,7 @@ function nouvelleGrille() {
 }
 
 function effacerCands() {
+    if (sansAideJeu130()) return;
 
     let cellules = getCellsSelectionnees();
 
@@ -829,14 +923,14 @@ function effacerCands() {
 
     });
 
+    viderSelectionApresAction130();
     verifierGrille();
     dessinerTout();
     afficherStatsJeu();
 }
 
-function effacer() {
-
-    let cellules = getCellsSelectionnees();
+function effacer(cellules = getCellsSelectionnees()) {
+    if (sansAideJeu130()) return;
 
     cellules.forEach(({ l, c }) => {
 
@@ -855,17 +949,28 @@ function effacer() {
 
     });
 
+    viderSelectionApresAction130();
     verifierGrille();
     dessinerTout();
     afficherStatsJeu();
 }
 
 function effacerBouton() {
+    if (sansAideJeu130()) return;
+    if (!getCellsSelectionnees().length) return;
     sauverEtat();
     effacer();
 }
 
+function effacerCelluleActive130() {
+    if (sansAideJeu130()) return;
+    if (!caseSel) return;
+    sauverEtat();
+    effacer([caseSel]);
+}
 function effacerBoutonCands() {
+    if (sansAideJeu130()) return;
+    if (!getCellsSelectionnees().length) return;
     sauverEtat();
     effacerCands();
 }
@@ -944,6 +1049,7 @@ function supprimerCandidatAutour(l, c, n) {
 }
 
 function creerTousCandidats() {
+    if (sansAideJeu130()) return;
     if (mode !== "jeu") return;
     if (partieGagnee) return;
 
@@ -1138,12 +1244,14 @@ function validerGrilleDepart() {
     reinitialiserTimer();
     demarrerTimer();
     selectedCells.clear();
+    reinitialiserSelection130();
     candidatsMasques = false; afficherBoutonCandidats();
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
 
     const analyse = resoudreSudokuJS(grille);
     statsSolveur = analyse.success ? analyse.stats : null;
+    statsPosition130 = null;
     const note = noterSudokuJS(statsSolveur);
     grilleBibliotheque = note ? {id:null, classe:note.classe, note:note.note} : null;
     afficherNomPartie();
@@ -1171,11 +1279,50 @@ function verifierGrille() {
     }
 }
 
+// Un chiffre n'est complet que si les neuf occurrences ne se contredisent pas.
+// On ne consulte jamais la solution (ce serait une aide supplémentaire).
+function chiffreComplet130(n) {
+    if (mode !== "jeu") return false;
+    let compte = 0;
+    for (let l=0;l<9;l++) for (let c=0;c<9;c++) {
+        if (grille[l][c] === n) {
+            if (!estValidePlacement(l,c,n)) return false;
+            compte++;
+        }
+    }
+    return compte === 9;
+}
+function peutRetirerCandidatComplet130(n) {
+    // Lorsque l'effacement automatique est désactivé, permettre encore le
+    // retrait manuel d'un candidat ancien, sans pouvoir en ajouter d'autres.
+    return modeCandidat && getCellsSelectionnees().some(({l,c})=>
+        !grilleFixe[l][c] && grille[l][c]===0 && grilleCand[l][c].some(x=>x.n===n));
+}
+function chiffreBloque130(n) {
+    return parametres130.griserCompletes && chiffreComplet130(n) && !peutRetirerCandidatComplet130(n);
+}
+function mettreAJourChiffresCompletes130() {
+    for (let n=1;n<=9;n++) {
+        const bouton = document.getElementById("chiffreClavier"+n);
+        if (!bouton) continue;
+        const complet = parametres130.griserCompletes && chiffreComplet130(n);
+        bouton.classList.toggle("complet130",complet);
+        bouton.disabled = complet && !peutRetirerCandidatComplet130(n);
+        bouton.title = complet ? n + " : 9 chiffres placés" : "";
+        // Garder la position du bouton ; afficher le chiffre seulement pour
+        // le retrait exceptionnel d'un ancien candidat encore présent.
+        bouton.textContent = complet && bouton.disabled ? "" : String(n);
+        bouton.setAttribute("aria-label",complet?n+" : complet":String(n));
+    }
+}
+
 function mettreAJourClavier() {
+    synchroniserModeSansAide130();
     const clavier = document.getElementById("clavier");
     const btn = document.getElementById("btnCandidatClavier");
 
     if (!clavier || !btn) return;
+    mettreAJourChiffresCompletes130();
 
     if (modeCandidat) {
         clavier.classList.remove("mode-chiffre");
@@ -1196,7 +1343,8 @@ function mettreAJourClavier() {
 // ACTIONS UTILISATEUR
 // =====================================================
 function touche(n) {
-    if (partieGagnee) return;
+    if(sansAideJeu130()) modeCandidat=false;
+    if (partieGagnee || chiffreBloque130(n)) return;
     if (mode === "preparation") {
         const cellules = getCellsSelectionnees();
 
@@ -1213,6 +1361,7 @@ function touche(n) {
     if (mode === "jeu") {
         if (modeCandidat) {
             const cellules = getCellsSelectionnees();
+            const chiffreComplet = parametres130.griserCompletes && chiffreComplet130(n);
             let candidatColorieNonDefaut = false;
 
             cellules.forEach(({ l, c }) => {
@@ -1227,7 +1376,7 @@ function touche(n) {
                     if (statsJeu) {
                         statsJeu.candidats_supprimes_manuel += 1;
                     }
-                } else {
+                } else if (!chiffreComplet) {
                     liste.push({ n: n, c: couleurCandidat });
                     liste.sort((a, b) => a.n - b.n);
 
@@ -1253,7 +1402,8 @@ function touche(n) {
 
             if (statsJeu) statsJeu.chiffres_places += 1;
 
-            supprimerCandidatAutour(caseSel.l, caseSel.c, n);
+            if (parametres130.effacementAuto) supprimerCandidatAutour(caseSel.l, caseSel.c, n);
+            viderSelectionApresAction130();
         }
 
         verifierGrille();
@@ -1264,20 +1414,22 @@ function touche(n) {
 }
 
 function toucheBouton(n) {
+    if (partieGagnee || chiffreBloque130(n) || !getCellsSelectionnees().length) return;
     sauverEtat();
     touche(n);
 }
 
 function toggleModeCandidat() {
+    if (sansAideJeu130()) return;
     modeCandidat = !modeCandidat;
-    selectedCells.clear();
 
     mettreAJourClavier();
     dessinerTout();
 }
 
 function getCellsSelectionnees() {
-    if (selectedCells.size > 1) {
+    if(sansAideJeu130()) return caseSel?[caseSel]:[];
+    if (selectedCells.size > 0) {
         let cellules = [];
         selectedCells.forEach(key => {
             let [l, c] = key.split("_").map(Number);
@@ -1290,6 +1442,7 @@ function getCellsSelectionnees() {
 }
 
 function creerCandidatsSelection() {
+    if (sansAideJeu130()) return;
     if (mode !== "jeu") return;
     if (partieGagnee) return;
 
@@ -1353,7 +1506,8 @@ function ajouterCouleurCellule(l, c, couleur) {
     }
 }
 
-function effacerCouleurSelection() {
+function effacerCouleurSelection(type = "toutes") {
+    if (sansAideJeu130()) return;
     const cellules = getCellsSelectionnees();
     let aReinitialiseDesCouleursCandidat = false;
 
@@ -1361,10 +1515,10 @@ function effacerCouleurSelection() {
         if (grilleFixe[l][c]) return;
 
         // efface la couleur de la cellule
-        grilleCouleur[l][c] = [];
+        if (type !== "candidats") grilleCouleur[l][c] = [];
 
         // remet les candidats de la cellule à la couleur par défaut
-        grilleCand[l][c].forEach(cand => {
+        if (type !== "cellules") grilleCand[l][c].forEach(cand => {
             if (cand.c !== COULEUR_CANDIDAT_DEFAUT) {
                 cand.c = COULEUR_CANDIDAT_DEFAUT;
                 aReinitialiseDesCouleursCandidat = true;
@@ -1376,6 +1530,7 @@ function effacerCouleurSelection() {
         guessActif = false;
     }
 
+    viderSelectionApresAction130();
     dessinerTout();
     afficherStatsJeu();
 }
@@ -1391,37 +1546,112 @@ function couleurTransparente(hex, alpha = 0.35) {
     return `rgba(${r},${g},${b},${alpha})`;
 }
 
+function clePositionAnalyse130() {
+    return mode === "jeu" ? grilleInitialeAnalyse130().flat().join("")+"|"+grille.flat().join("") : null;
+}
+function grilleInitialeAnalyse130() {
+    return grille.map((r,l)=>r.map((v,c)=>grilleFixe[l][c]?v:0));
+}
+function noteInitialeAnalyse130() {
+    return Number.isFinite(grilleBibliotheque?.note) ? grilleBibliotheque : noterSudokuJS(statsSolveur);
+}
+function analyserPositionActuelle130() {
+    const cle = clePositionAnalyse130();
+    if (!cle) { statsPosition130=null; return; }
+    if (statsPosition130?.cle === cle) return;
+    if (grille.some((r,l)=>r.some((n,c)=>n&&!estValidePlacementDansGrille(grille,l,c,n)))) {
+        statsPosition130={cle,stats:null,note:null,erreur:"La position actuelle contient des contradictions."};
+        return;
+    }
+    // Ne jamais utiliser les candidats annotés par le joueur ni la solution.
+    // Les candidats possibles sont recalculés à partir des chiffres en place.
+    try {
+        if (statsSolveur && grille.flat().join("") === grilleInitialeAnalyse130().flat().join("")) {
+            statsPosition130={cle,stats:statsSolveur,note:noteInitialeAnalyse130(),erreur:null};
+        } else {
+            const resultat=resoudreSudokuJS(grille.map(r=>r.slice()));
+            statsPosition130=resultat.success
+                ? {cle,stats:resultat.stats,note:noterSudokuJS(resultat.stats),erreur:null}
+                : {cle,stats:null,note:null,erreur:"Aucune solution trouvée pour la position actuelle."};
+        }
+    } catch (e) {
+        console.warn("Analyse de la position indisponible",e);
+        statsPosition130={cle,stats:null,note:null,erreur:"Analyse de la position actuelle indisponible."};
+    }
+}
+function actualiserStatutAnalyse130() {
+    const zone=document.getElementById("zoneStats"), statut=document.getElementById("statutAnalyse130");
+    if (!zone || zone.hidden || !statut) return;
+    const modifiee=mode==="jeu" && statsPosition130 && statsPosition130.cle!==clePositionAnalyse130();
+    statut.hidden=!modifiee;
+    statut.textContent=modifiee?"Position modifiée : le bilan restant correspond à la dernière position analysée.":"";
+}
 function afficherStatsSolveur() {
     const zone = document.getElementById("statsSolveur");
     if (!zone) return;
-
-    if (!statsSolveur) {
-        zone.textContent = "";
-        return;
+    zone.replaceChildren();
+    if (!statsSolveur && !statsPosition130) return;
+    const creer=(tag,texte,parent=zone)=>{
+        const e=document.createElement(tag);
+        if(texte!==undefined)e.textContent=texte;
+        parent.append(e);
+        return e;
+    };
+    const position=mode==="jeu"?statsPosition130:null;
+    const actuel=position?.stats;
+    const format=n=>Number.isFinite(n)?String(n):"—";
+    const duo=(x,y)=>format(x)+" / "+format(y);
+    creer("h3","Analyse de la grille");
+    creer("p","Difficulté initiale : "+texteNoteSudokuJS(noteInitialeAnalyse130()));
+    if (mode==="jeu") {
+        creer("p","Difficulté restante : "+(position?.note?texteNoteSudokuJS(position.note):"Non évaluée"));
+        if(position?.erreur) creer("p",position.erreur);
     }
-
-    zone.textContent =
-        "Niveau : " + texteNoteSudokuJS(grilleBibliotheque || noterSudokuJS(statsSolveur)) + "\n" +
-        "\n" +
-        "Singles : " + statsSolveur.single + "\n" +
-        "Hidden singles : " + statsSolveur.hidden_single + "\n" +
-        "Locked candidates : " + statsSolveur.locked + "\n" +
-        "Naked pairs : " + statsSolveur.pair + "\n" +
-        "Hidden pairs : " + statsSolveur.hidden_pair + "\n" +
-        "X-Wing : " + (statsSolveur.x_wing ?? "—") + "\n" +
-        "XY-Wing : " + (statsSolveur.xy_wing ?? "—") + "\n" +
-        "Swordfish : " + (statsSolveur.swordfish ?? "—") + "\n" +
-        "XYZ-Wing : " + (statsSolveur.xyz_wing ?? "—") + "\n" +
-        "Simple Coloring : " + (statsSolveur.simple_coloring ?? "—") + "\n" +
-        "Naked triples : " + (statsSolveur.naked_triple ?? "—") + "\n" +
-        "Hidden triples : " + (statsSolveur.hidden_triple ?? "—") + "\n" +
-        "Naked quads : " + (statsSolveur.naked_quad ?? "—") + "\n" +
-        "Hidden quads : " + (statsSolveur.hidden_quad ?? "—") + "\n" +
-        "Backtrack calls : " + statsSolveur.backtrack_calls + "\n" +
-        "Branches testées : " + statsSolveur.branches_tested + "\n" +
-        "Guesses : " + statsSolveur.guess + "\n" +
-        "Logic loops : " + statsSolveur.logic_loops + "\n" +
-        "Total : " + statsSolveur.iterations_total + texteAnalyseLogiqueJS(statsSolveur);
+    const initial=statsSolveur?.analyse_logique, courant=actuel?.analyse_logique;
+    creer("h4",mode==="jeu"?"Bilan initial / restant":"Bilan initial");
+    const ligne=(libelle,x,y)=>creer("p",libelle+" : "+(mode==="jeu"?duo(x,y):format(x)));
+    ligne("Cases à résoudre",initial?initial.resolues+initial.restantes:null,courant?courant.resolues+courant.restantes:null);
+    ligne("Résolues en phase logique",initial?.resolues,courant?.resolues);
+    ligne("Restantes après phase logique",initial?.restantes,courant?.restantes);
+    ligne("Hypothèses (guesses)",statsSolveur?.guess,actuel?.guess);
+    const table=creer("table");
+    const tr=creer("tr",undefined,creer("thead",undefined,table));
+    creer("th","Technique",tr).scope="col";
+    const entete=libelle=>{
+        const th=creer("th",undefined,tr);
+        th.scope="col";
+        creer("strong",libelle,th);
+        creer("span","Logique / Avec guess",th).className="phasesAnalyse130";
+    };
+    entete("Initiale");
+    if (mode==="jeu") entete("Restante");
+    // Les compteurs de la phase logique sont ceux d'avant la première hypothèse.
+    // Les compteurs suivants incluent toutes les branches parcourues.
+    const phases=(stats,k)=>{
+        const logique=stats?.analyse_logique?.techniques?.[k];
+        const total=stats?.[k];
+        const apres=stats?.analyse_logique?.backtracking?.[k];
+        return [logique,Number.isFinite(apres)?apres:
+            Number.isFinite(logique)&&Number.isFinite(total)?total-logique:undefined];
+    };
+    const corps=creer("tbody",undefined,table);
+    let lignes=0;
+    for (const [k,label] of TECHNIQUES_ANALYSE_JS) {
+        const x=phases(statsSolveur,k),y=phases(actuel,k);
+        if (![...x,...y].some(n=>n>0)) continue;
+        const r=creer("tr",undefined,corps);
+        creer("td",label,r);
+        creer("td",duo(...x),r);
+        if (mode==="jeu") creer("td",duo(...y),r);
+        lignes++;
+    }
+    if(!lignes) {
+        const r=creer("tr",undefined,corps);
+        creer("td",statsSolveur||actuel?"Aucune technique utilisée":"Analyse indisponible",r).colSpan=mode==="jeu"?3:2;
+    }
+    const precision=creer("p","La phase avec guess comprend aussi les branches infructueuses.");
+    precision.className="noteAnalyse130";
+    actualiserStatutAnalyse130();
 }
 
 function resoudreGrille() {
@@ -1435,7 +1665,8 @@ function resoudreGrille() {
     sauverEtat();
 
     grille = resultat.solution.map(ligne => ligne.slice());
-    statsSolveur = resultat.stats;
+    // L’analyse initiale ne doit pas être remplacée par une résolution en cours de jeu.
+    if (mode !== "jeu") statsSolveur = resultat.stats;
 
    for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
@@ -1453,7 +1684,7 @@ function analyserStatsGrille() {
     const depart = mode === "jeu" ? grille.map((r,l)=>r.map((v,c)=>grilleFixe[l][c]?v:0)) : grille;
     const resultat = resoudreSudokuJS(depart);
 
-    statsSolveur = resultat.stats;
+    statsSolveur = resultat.success ? resultat.stats : null;
     afficherStatsSolveur();
 
     if (!resultat.success) {
@@ -1490,6 +1721,7 @@ function genererNouvellePartie(cellsToRemove = 45) {
     modeCandidat = false;
     caseSel = null;
     selectedCells.clear();
+    reinitialiserSelection130();
     pileUndo = [];
 
     drag = false;
@@ -1517,6 +1749,7 @@ function genererNouvellePartie(cellsToRemove = 45) {
     );
 
     statsSolveur = null;
+    statsPosition130 = null;
     afficherStatsSolveur();
 
     window.solutionCourante = solution;
@@ -1540,6 +1773,7 @@ function genererNouvellePartieNiveau(niveau, entree) {
         return;
     }
 
+    nouvelleIdentite130();
     grilleBibliotheque = entree ? {id:entree.id, classe:entree.classe, note:entree.note} : null;
     const { puzzle, solution } = resultat;
 
@@ -1557,6 +1791,7 @@ function genererNouvellePartieNiveau(niveau, entree) {
     modeCandidat = false;
     caseSel = null;
     selectedCells.clear();
+    reinitialiserSelection130();
     pileUndo = [];
 
     drag = false;
@@ -1582,6 +1817,7 @@ function genererNouvellePartieNiveau(niveau, entree) {
     );
 
     statsSolveur = entree ? entree.stats : null;
+    statsPosition130 = null;
     afficherStatsSolveur();
 
     window.solutionCourante = solution;
@@ -1596,43 +1832,42 @@ function genererNouvellePartieNiveau(niveau, entree) {
     focusGrille();
 }
 
-function confirmerNouvelleGrille() {
-    return partieGagnee || !grille.some(r => r.some(Boolean)) ||
-        confirm("Remplacer la grille actuelle ? Sauvegardez-la avant si nécessaire.");
-}
+function confirmerNouvelleGrille() { return true; }
 
+function etatBibliotheque130(niveau, choix, stockage = localStorage) {
+    const cle = 'sudoku_cycle_terminees_v130_' + niveau;
+    const debut = Number(stockage.getItem(cle) || 0);
+    const ids = new Set(choix.map(r=>r.id));
+    const codes = new Map(choix.map(r=>[SudokuCodec.encode(r.grid),r.id]));
+    const identifier = (code, nom, id) => codes.get(code) || (ids.has(id)?id:null) || (!code ? (String(nom||'').match(/^[FMDE]-\d{4}(?=-|$)/)||[])[0] : null);
+    const cours = new Set(Object.values(lire130()).map(({data:d})=>identifier(code130(d),d.nom,d.grilleBibliotheque?.id)).filter(id=>ids.has(id)));
+    const finis = new Set(historiqueParties.filter(p=>!debut || Date.parse(p.date)>=debut).map(p=>identifier(p.codeGrille,p.nom)).filter(id=>ids.has(id)));
+    const disponibles = choix.filter(r=>!cours.has(r.id)&&!finis.has(r.id));
+    return {cle,cours,finis,disponibles,reset:!disponibles.length && choix.some(r=>!cours.has(r.id))};
+}
 function choisirGrilleCycle(niveau, choix, stockage = localStorage, hasard = Math.random) {
-    if (!choix.length) throw Error('Niveau absent');
-    const cle = 'sudoku_cycle_bibliotheque_v1_' + niveau;
-    const brut = stockage.getItem(cle);
-    const ids = brut === null ? [] : JSON.parse(brut);
-    if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string')) throw Error('Cycle invalide');
-    const presents = new Set(choix.map(r => r.id));
-    let vus = new Set(ids.filter(id => presents.has(id)));
-    let disponibles = choix.filter(r => !vus.has(r.id));
-    if (!disponibles.length) {
-        vus = new Set();
-        disponibles = choix;
-    }
-    const entree = disponibles[Math.floor(hasard() * disponibles.length)];
-    vus.add(entree.id);
-    stockage.setItem(cle, JSON.stringify([...vus]));
-    return entree;
+    const e=etatBibliotheque130(niveau,choix,stockage);
+    let disponibles=e.disponibles;
+    if(e.reset){stockage.setItem(e.cle,String(Date.now()));disponibles=choix.filter(r=>!e.cours.has(r.id));}
+    return disponibles.length ? disponibles[Math.floor(hasard()*disponibles.length)] : null;
 }
-
+async function chargerBibliotheque130(niveau){
+    if (!chargementBibliotheque.has(niveau)) {
+        chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120prod`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
+    }
+    return (await chargementBibliotheque.get(niveau)).filter(r=>r.classe.toLowerCase()===niveau);
+}
 async function genererDepuisBouton(niveau) {
     if (!['facile','moyen','difficile','expert'].includes(niveau) || selectionBibliothequeEnCours) return;
-    if (!confirmerNouvelleGrille()) return;
     selectionBibliothequeEnCours = true;
-    const boutons = [...document.querySelectorAll('.btn-generation')];
+    const boutons = [...document.querySelectorAll('.btn-generation, .niveauChoix130')];
     boutons.forEach(b => b.disabled = true);
     try {
-        if (!chargementBibliotheque.has(niveau)) {
-            chargementBibliotheque.set(niveau, fetch(`Sudoku-${niveau}.json?v=120prod`).then(r => {if (!r.ok) throw Error('HTTP '+r.status); return r.json();}).then(d => {if (!Array.isArray(d.records)) throw Error('Bibliothèque invalide'); return d.records;}).catch(e => {chargementBibliotheque.delete(niveau); throw e;}));
-        }
-        const choix = (await chargementBibliotheque.get(niveau)).filter(r => r.classe.toLowerCase() === niveau);
-        if (!choix.length) throw Error('Niveau absent');
-        genererNouvellePartieNiveau(niveau, choisirGrilleCycle(niveau, choix));
+        const choix=await chargerBibliotheque130(niveau);
+        if(!choix.length)throw Error('Niveau absent');
+        const entree=choisirGrilleCycle(niveau,choix);
+        if(!entree){alert('Toutes les grilles de ce niveau sont en cours.');return;}
+        genererNouvellePartieNiveau(niveau,entree);
         focusGrille();
     } catch(e) { console.error(e); alert('Bibliothèque indisponible. Réessayez.'); }
     finally { selectionBibliothequeEnCours = false; boutons.forEach(b => b.disabled = false); }
@@ -1645,7 +1880,7 @@ function sauverEtat() {
         grille: JSON.parse(JSON.stringify(grille)),
         grilleCand: JSON.parse(JSON.stringify(grilleCand)),
         grilleCouleur: JSON.parse(JSON.stringify(grilleCouleur)),
-        caseSel: { ...caseSel },
+        caseSel: caseSel ? { ...caseSel } : null,
         selectedCells: Array.from(selectedCells),
         modeCandidat: modeCandidat
     };
@@ -1661,7 +1896,7 @@ function undo() {
     grille = etat.grille;
     grilleCand = etat.grilleCand;
     grilleCouleur = etat.grilleCouleur ?? grilleCouleur;
-    caseSel = etat.caseSel ?? caseSel;
+    caseSel = Number.isInteger(etat.caseSel?.l) && Number.isInteger(etat.caseSel?.c) ? etat.caseSel : null;
     selectedCells = new Set(etat.selectedCells ?? []);
     modeCandidat = etat.modeCandidat ?? modeCandidat;
 
@@ -1674,13 +1909,17 @@ function undo() {
 }
 
 function colorerSelectionBouton() {
+    if (sansAideJeu130()) return;
+    if (!getCellsSelectionnees().length) return;
     sauverEtat();
     colorerSelection();
 }
 
-function effacerCouleurSelectionBouton() {
+function effacerCouleurSelectionBouton(type) {
+    if (sansAideJeu130()) return;
+    if (!getCellsSelectionnees().length) return;
     sauverEtat();
-    effacerCouleurSelection();
+    effacerCouleurSelection(type);
 }
 
 // =====================================================
@@ -1689,8 +1928,8 @@ function effacerCouleurSelectionBouton() {
 function celluleDepuisPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
 
-    const x = (clientX - rect.left) * canvas.width / rect.width;
-    const y = (clientY - rect.top) * canvas.height / rect.height;
+    const x = (clientX - rect.left) * tailleGrille / rect.width;
+    const y = (clientY - rect.top) * tailleGrille / rect.height;
 
     let c = Math.floor(x / tailleCell);
     let l = Math.floor(y / tailleCell);
@@ -1709,22 +1948,86 @@ function memeCellule(a, b) {
     return a && b && a.l === b.l && a.c === b.c;
 }
 
-function remplirRectangleSelection(cellA, cellB) {
+function selectionCourante130() {
+    return new Set(getCellsSelectionnees().map(({l,c})=>keyCell(l,c)));
+}
+function annulerGesteSelection130() {
+    clearTimeout(tapTimer); tapTimer=null; lastTapTime=0; lastTapCell=null;
+    drag=false; dragSelection=false; pointerStartCell=null; pointDepartToucher130=null;
+}
+function viderSelectionApresAction130() {
+    // Montrer le résultat de l’action sans le contour ni le surlignage de zone.
+    // Conserver le mode de sélection multiple pour les actions suivantes.
+    annulerGesteSelection130();
     selectedCells.clear();
-
-    const lMin = Math.min(cellA.l, cellB.l);
-    const lMax = Math.max(cellA.l, cellB.l);
-    const cMin = Math.min(cellA.c, cellB.c);
-    const cMax = Math.max(cellA.c, cellB.c);
-
-    for (let l = lMin; l <= lMax; l++) {
-        for (let c = cMin; c <= cMax; c++) {
-            selectedCells.add(keyCell(l, c));
-        }
+    caseSel=null;
+}
+function reinitialiserSelection130() {
+    selectionMultiple130=false;
+    canvas.classList.toggle("selectionMultiple130",false);
+    const bouton=document.getElementById("multiSelection130");
+    if(bouton) bouton.setAttribute("aria-pressed","false");
+    annulerGesteSelection130();
+}
+function toggleSelectionMultiple130() {
+    if (sansAideJeu130()) return;
+    annulerGesteSelection130();
+    selectionMultiple130=!selectionMultiple130;
+    canvas.classList.toggle("selectionMultiple130",selectionMultiple130);
+    document.getElementById("multiSelection130").setAttribute("aria-pressed",String(selectionMultiple130));
+    // La sélection existante est conservée jusqu'au prochain clic simple.
+    dessinerTout();
+}
+function remplirRectangleSelection(cellA, cellB, base = []) {
+    selectedCells = new Set(base);
+    for(let l=Math.min(cellA.l,cellB.l);l<=Math.max(cellA.l,cellB.l);l++)
+        for(let c=Math.min(cellA.c,cellB.c);c<=Math.max(cellA.c,cellB.c);c++)
+            selectedCells.add(keyCell(l,c));
+}
+function basculerCellule130(cell) {
+    selectedCells = new Set(selectionAvantGeste130);
+    const k=keyCell(cell.l,cell.c);
+    if(selectedCells.has(k)) {
+        selectedCells.delete(k);
+        const dernier=[...selectedCells].pop();
+        if(dernier) { const [l,c]=dernier.split("_").map(Number); caseSel={l,c}; }
+        else caseSel=null;
+    } else { selectedCells.add(k); caseSel=cell; }
+    dessinerTout();
+}
+function synchroniserPalettes130() {
+    for(const [id,val] of [["paletteCellule130",couleurCellule],["paletteCandidat130",couleurCandidat],["paletteSelection130",couleurContour130()]]) {
+        const e=document.getElementById(id);
+        if(e) e.value=/^#[0-9a-f]{6}$/i.test(val)?val:val==="grey"?"#808080":id==="paletteSelection130"?"#d43c35":"#ffcccc";
     }
+}
+function actualiserAnalyse130() {
+    if (analyseBloquee130()) { afficherStatsJeu(); return; }
+    // Réutiliser l'analyse initiale si elle contient les statistiques détaillées
+    // et recalculer la position uniquement lorsque les chiffres ont changé.
+    if (mode !== "jeu" || !statsSolveur?.analyse_logique?.techniques) analyserStatsGrille();
+    analyserPositionActuelle130();
+    afficherStatsJeu();
+    afficherStatsSolveur();
+    actualiserStatutAnalyse130();
+}
+function afficherZoneStats130(force=false) {
+    const zone=document.getElementById("zoneStats");
+    if(!zone)return;
+    zone.hidden=force?false:!zone.hidden;
+    if (!zone.hidden) {
+        synchroniserModeSansAide130();
+        actualiserAnalyse130();
+    }
+    if(telephoneSelection130()){
+        const menu=document.getElementById("autresJeu130");if(menu)menu.open=false;
+        rafraichirDispositionJeu130();
+        if(!zone.hidden){zoneDefilement130.scrollTop=Math.min(zone.offsetTop||0,maximumDefilement130());dessinerRail130();}
+    }else if(!zone.hidden)zone.scrollIntoView?.({block:"nearest"});
 }
 
 function selectionnerToutesLesMemesValeurs(cell) {
+    if (sansAideJeu130()) return;
     const n = grille[cell.l][cell.c];
     if (n === 0) return;
 
@@ -1734,7 +2037,8 @@ function selectionnerToutesLesMemesValeurs(cell) {
         for (let c = 0; c < 9; c++) {
             const memeChiffre = grille[l][c] === n;
 
-            const aLeCandidat = grilleCand[l][c].some(cand => cand.n === n);
+            const aLeCandidat = !candidatsMasques && grille[l][c] === 0 &&
+                grilleCand[l][c].some(cand => cand.n === n);
 
             if (memeChiffre || aLeCandidat) {
                 selectedCells.add(keyCell(l, c));
@@ -1750,137 +2054,90 @@ function selectionnerToutesLesMemesValeurs(cell) {
 // EVENEMENTS POINTEUR (Mac + iPad)
 // =====================================================
 canvas.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    focusGrille();
-
+    if (e.isPrimary === false || (e.button !== undefined && e.button !== 0)) return;
+    const toucherSimple = e.pointerType === "touch" && !telephoneSelection130() && !selectionMultiple130;
+    pointDepartToucher130 = toucherSimple ? {x:e.clientX,y:e.clientY} : null;
+    // Ne pas empêcher le navigateur de défiler en mode tactile simple.
+    if (!toucherSimple) {
+        e.preventDefault();
+        focusGrille();
+    }
+    if(tapTimer) { clearTimeout(tapTimer); tapTimer=null; }
     drag = true;
     dragSelection = false;
-
-    const cell = celluleDepuisPoint(e.clientX, e.clientY);
-    pointerStartCell = cell;
-
-    canvas.setPointerCapture(e.pointerId);
-
-    const key = keyCell(cell.l, cell.c);
-
-    if (e.shiftKey) {
-        if (selectedCells.has(key)) {
-            selectedCells.delete(key);
-        } else {
-            selectedCells.add(key);
-        }
-        dessinerTout();
-        return;
-    }
+    pointerStartCell = celluleDepuisPoint(e.clientX,e.clientY);
+    ajoutSelection130 = !sansAideJeu130() && (selectionMultiple130 || e.shiftKey);
+    selectionAvantGeste130 = selectionCourante130();
+    if (!toucherSimple) canvas.setPointerCapture(e.pointerId);
 });
 
 canvas.addEventListener("pointermove", (e) => {
-    if (!drag || !pointerStartCell) return;
-
+    if (!drag || !pointerStartCell || e.isPrimary === false) return;
+    if (pointDepartToucher130) {
+        if (Math.hypot(e.clientX-pointDepartToucher130.x,e.clientY-pointDepartToucher130.y)>seuilToucher130)
+            annulerGesteSelection130();
+        return;
+    }
     e.preventDefault();
-
-    const cell = celluleDepuisPoint(e.clientX, e.clientY);
-
-    if (!memeCellule(cell, pointerStartCell)) {
-        dragSelection = true;
-        remplirRectangleSelection(pointerStartCell, cell);
-        caseSel = cell;
+    if (sansAideJeu130()) return;
+    const cell=celluleDepuisPoint(e.clientX,e.clientY);
+    if (dragSelection || !memeCellule(cell,pointerStartCell)) {
+        dragSelection=true;
+        remplirRectangleSelection(pointerStartCell,cell,ajoutSelection130?selectionAvantGeste130:[]);
+        caseSel=cell;
         dessinerTout();
     }
 });
 
 canvas.addEventListener("pointerup", (e) => {
-    if (!pointerStartCell) return;
-
+    if (!pointerStartCell || e.isPrimary === false) return;
+    if (pointDepartToucher130 && Math.hypot(e.clientX-pointDepartToucher130.x,e.clientY-pointDepartToucher130.y)>seuilToucher130) {
+        annulerGesteSelection130();
+        return;
+    }
     e.preventDefault();
-
-    const cell = celluleDepuisPoint(e.clientX, e.clientY);
-    const maintenant = Date.now();
-
-    const doubleTap =
-        lastTapCell &&
-        memeCellule(cell, lastTapCell) &&
-        (maintenant - lastTapTime < 350);
-
-    // 1. Double tap : fonctionne dans tous les cas
-    if (doubleTap) {
-        if (tapTimer) {
-            clearTimeout(tapTimer);
-            tapTimer = null;
-        }
-
-        selectionnerToutesLesMemesValeurs(cell);
-
-        lastTapTime = 0;
-        lastTapCell = null;
-
-        drag = false;
-        dragSelection = false;
-        pointerStartCell = null;
-        return;
-    }
-
-    // 2. Drag sélection rectangle
+    // Un toucher bref sélectionne sa cellule de départ, même si le doigt
+    // a légèrement bougé. Aucun aperçu de sélection pendant le défilement.
+    const cell=pointDepartToucher130 ? pointerStartCell : celluleDepuisPoint(e.clientX,e.clientY);
+    if(!pointDepartToucher130 && !sansAideJeu130() && !memeCellule(cell,pointerStartCell))dragSelection=true;
+    if (pointDepartToucher130) focusGrille();
+    const maintenant=Date.now();
+    const doubleTap=!ajoutSelection130 && !dragSelection && parametres130.surlignerIdentiques &&
+        memeCellule(cell,lastTapCell) && maintenant-lastTapTime<350 && grille[cell.l][cell.c]!==0;
     if (dragSelection) {
-        if (tapTimer) {
-            clearTimeout(tapTimer);
-            tapTimer = null;
-        }
-
-        remplirRectangleSelection(pointerStartCell, cell);
-        caseSel = cell;
-        dessinerTout();
-
-        lastTapTime = maintenant;
-        lastTapCell = cell;
-
-        drag = false;
-        dragSelection = false;
-        pointerStartCell = null;
-        return;
-    }
-
-    // 3. Clic simple
-    // - si on reclique sur la cellule active : désélection différée
-    // - sinon : sélection immédiate
-    if (caseSel && memeCellule(cell, caseSel)) {
-        if (tapTimer) clearTimeout(tapTimer);
-
-        tapTimer = setTimeout(() => {
-            selectedCells.clear();
-            caseSel = null;
-            dessinerTout();
-            tapTimer = null;
-        }, 350);
+        remplirRectangleSelection(pointerStartCell,cell,ajoutSelection130?selectionAvantGeste130:[]);
+        caseSel=cell; dessinerTout();
+        lastTapTime=0; lastTapCell=null;
+    } else if (ajoutSelection130) {
+        basculerCellule130(cell);
+        lastTapTime=0; lastTapCell=null;
+    } else if(doubleTap) {
+        selectionnerToutesLesMemesValeurs(cell);
+        lastTapTime=0; lastTapCell=null;
     } else {
-        if (tapTimer) {
-            clearTimeout(tapTimer);
-            tapTimer = null;
+        const meme = memeCellule(cell,caseSel) && selectedCells.size<=1;
+        if(meme) {
+            const effacerSelection=()=>{selectedCells.clear();caseSel=null;dessinerTout();tapTimer=null;};
+            if(parametres130.surlignerIdentiques && grille[cell.l][cell.c]!==0)
+                tapTimer=setTimeout(effacerSelection,350);
+            else effacerSelection();
+        } else {
+            selectedCells.clear();caseSel=cell;dessinerTout();
         }
-
-        selectedCells.clear();
-        caseSel = cell;
-        dessinerTout();
+        lastTapTime=maintenant;lastTapCell=cell;
     }
-
-    lastTapTime = maintenant;
-    lastTapCell = cell;
-
-    drag = false;
-    dragSelection = false;
-    pointerStartCell = null;
+    drag=false;dragSelection=false;pointerStartCell=null;pointDepartToucher130=null;
 });
 
 canvas.addEventListener("pointercancel", () => {
-    drag = false;
-    dragSelection = false;
-    pointerStartCell = null;
+    annulerGesteSelection130();
 });
 
 // =====================================================
 // EVENEMENTS CLAVIER
 // =====================================================
 function toucheClavier(e) {
+    if (document.getElementById("partie130")?.hidden || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
     const key = e.key;
 
     if (mode === "jeu" && key === "n") {
@@ -1888,15 +2145,14 @@ function toucheClavier(e) {
         return;
     }
 
-    if (key >= "1" && key <= "9") {
-        sauverEtat();
-        touche(Number(key));
+    if (/^[1-9]$/.test(key)) {
+        toucheBouton(Number(key));
         return;
     }
 
     if (key === "Backspace" || key === "Delete" || key === "0") {
-        sauverEtat();
-        effacer();
+        e.preventDefault?.();
+        effacerCelluleActive130();
         return;
     }
 }
@@ -1921,6 +2177,7 @@ function creerStatsJeuParDefaut() {
         premier_usage_tous_cands: null,
 
         premier_guess: null,
+        premier_guess_cases: null,
         nb_guess: 0,
 
         effacements: 0,
@@ -1951,9 +2208,10 @@ function afficherStatsJeu() {
         ? "-"
         : formaterTemps(statsJeu.premier_usage_tous_cands);
 
-    const tPremierGuess = statsJeu.premier_guess === null
-        ? "-"
-        : formaterTemps(statsJeu.premier_guess);
+    const tPremierGuess = Number.isFinite(statsJeu.premier_guess)
+        ? formaterTemps(statsJeu.premier_guess)
+        : "-";
+    const casesPremierGuess = nbCasesPremierGuess130(statsJeu.premier_guess_cases);
 
     zone.textContent =
         "Stats joueur\n" +
@@ -1969,11 +2227,13 @@ function afficherStatsJeu() {
         "1er usage Tous cands : " + tTousCands + "\n" +
         "\n" +
         "Nb guesses : " + statsJeu.nb_guess + "\n" +
-        "1er guess : " + tPremierGuess + "\n" +
+        "1er guess (jeu) : " + tPremierGuess + "\n" +
+        "Cases remplies au 1er guess : " + (casesPremierGuess ?? "-") + "\n" +
         "\n" +
         "Effacements : " + statsJeu.effacements + "\n" +
-        "Undo : " + statsJeu.undo + "\n" +
-        "Temps de jeu : " + formaterTemps(tempsEcoule) + "\nTemps total : " + formaterTemps(tempsTotal);
+        "Undo : " + statsJeu.undo +
+        (parametres130.chronoJeu ? "\nTemps de jeu : " + formaterTemps(tempsEcoule) : "") +
+        (parametres130.chronoTotal ? "\nTemps total : " + formaterTemps(tempsTotal) : "");
 }
 
 function enregistrerGuessSiBesoin() {
@@ -1983,8 +2243,13 @@ function enregistrerGuessSiBesoin() {
         guessActif = true;
         statsJeu.nb_guess += 1;
 
-        if (statsJeu.premier_guess === null) {
+        if (statsJeu.nb_guess === 1 && statsJeu.premier_guess === null) {
+            actualiserTemps();
             statsJeu.premier_guess = tempsEcoule;
+            // Compter les cases réellement remplies, hors indices initiaux.
+            // Une case effacée ou un chiffre remplacé ne gonfle pas le compteur.
+            statsJeu.premier_guess_cases = grille.reduce((total,ligne,l)=>
+                total + ligne.filter((n,c)=>n!==0&&!grilleFixe[l][c]).length,0);
         }
 
         afficherStatsJeu();
@@ -2045,16 +2310,17 @@ async function chargerCodeGrilleDepuisTexte(saisie, nomPartage = null) {
         g = Array.from({length:9}, (_,l) => Array.from(texte.slice(l*9,l*9+9), Number));
         if (compterSolutions(g.map(r => r.slice()), 2) !== 1) throw Error("La grille doit avoir une solution unique.");
     } catch (e) { alert("Code refusé : " + e.message); return; }
+    if(doublonCode130(SudokuCodec.encode(g.flat().join(''))))return;
     const entree = await retrouverGrilleBibliotheque(g.flat().join(''));
     if (!confirmerNouvelleGrille()) return;
+    if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); nomSauvegarde=nomTentative130(nomSauvegarde,SudokuCodec.encode(g.flat().join(''))); afficherNomPartie(); planifierSauvegarde130(); return; }
     nouvelleGrille();
     window.solutionCourante = null;
-    if (entree) { genererNouvellePartieNiveau(entree.classe.toLowerCase(), entree); return; }
     grille = g;
     if (validerGrilleDepart()) {
         definirNiveauPartie("classique", grilleBibliotheque?.classe ?? null);
         const nom = nettoyerNomPartage(nomPartage);
-        if (nom) { nomSauvegarde = nom; afficherNomPartie(); }
+        nomSauvegarde = nomTentative130(nom || nomSauvegarde,SudokuCodec.encode(g.flat().join(''))); afficherNomPartie(); planifierSauvegarde130();
     }
 }
 

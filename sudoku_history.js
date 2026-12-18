@@ -9,6 +9,10 @@ let niveauPartie = null;
 let typeNiveauPartie = null;
 let partieHistoriqueEnregistree = false;
 
+function nbCasesPremierGuess130(n) {
+    return Number.isInteger(n) && n>=0 && n<=81 ? n : null;
+}
+
 // -----------------------------------------------------
 // Chargement / sauvegarde historique
 // -----------------------------------------------------
@@ -97,13 +101,16 @@ function analyserGrilleDepartPourHistorique(grille, grilleFixe) {
     }
 
     const resultat = resoudreSudokuJS(grilleDepart);
+    const evaluation = resultat?.success ? noterSudokuJS(resultat.stats) : null;
 
     return {
         niveauSolveur: resultat?.stats?.niveau ?? null,
         guessSolveur: resultat?.stats?.guess ?? null,
         logicLoopsSolveur: resultat?.stats?.logic_loops ?? null,
         branchesSolveur: resultat?.stats?.branches_tested ?? null,
-        sourceAnalyseSolveur: "grilleFixe"
+        sourceAnalyseSolveur: "grilleFixe",
+        note: evaluation?.note ?? null,
+        classe: evaluation?.classe ?? null
     };
 }
 
@@ -257,6 +264,9 @@ function enregistrerPartieTermineeHistorique() {
         date: new Date().toISOString(),
         codeGrille: codeGrilleHistorique(grille, grilleFixe),
         nom: nomSauvegarde ?? "sudoku",
+        note: grilleBibliotheque?.note ?? analyseSolveur.note ?? null,
+        classe: grilleBibliotheque?.classe ?? analyseSolveur.classe ?? null,
+        idBibliotheque: grilleBibliotheque?.id ?? null,
         typeNiveau: typeNiveau,
         niveau: niveau,
         tempsTotal: typeof tempsTotal === "number" ? tempsTotal : null,
@@ -267,6 +277,7 @@ function enregistrerPartieTermineeHistorique() {
         premierGuess: (statsJeu && typeof statsJeu.premier_guess === "number")
             ? statsJeu.premier_guess
             : null,
+        premierGuessCases: nbCasesPremierGuess130(statsJeu.premier_guess_cases),
         chiffresPlaces: statsJeu?.chiffres_places ?? 0,
         undo: statsJeu?.undo ?? 0,
         effacements: statsJeu?.effacements ?? 0,

@@ -17,7 +17,6 @@ window.addEventListener('message',e=>{
  if(units.some(u=>{const a=u.filter(Boolean);return new Set(a).size!==a.length})){alert('Grille invalide.');return;}
  }
  if(compterSolutions(g.map(r=>r.slice()),2)!==1){alert('La grille doit avoir une solution unique.');return;}
- if(grille.some(r=>r.some(Boolean))&&!confirm('Remplacer la grille actuelle ? Sauvegardez-la avant si nécessaire.'))return;
  nouvelleGrille();
  for(let l=0;l<9;l++)for(let c=0;c<9;c++)grille[l][c]=g[l][c];
  const d=new Date();
