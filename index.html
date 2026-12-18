@@ -399,7 +399,8 @@
         <ul>
           <li>La partie est sauvegardée automatiquement sur l’appareil. Plusieurs parties peuvent rester en cours.</li>
           <li><strong>Exporter la partie (JSON)</strong>, dans le menu ⋯ : conserve les chiffres, les candidats, les couleurs et les temps de jeu.</li>
-          <li><strong>Charger une grille → Choisir un fichier</strong> : recharge une partie sauvegardée.</li>
+          <li><strong>Grilles en cours → Exporter toutes les parties</strong> : sauvegarde toutes les parties en cours dans un seul fichier JSON.</li>
+          <li><strong>Charger une grille → Choisir un fichier</strong> : recharge une partie ou un ensemble de parties sauvegardées. L’import groupé ne remplace aucune partie existante.</li>
           <li><strong>Partager la grille</strong> : envoie un lien vers la grille de départ, sans communiquer sa progression.</li>
           <li><strong>Historique</strong> : retrouve les parties terminées, ouvre leur détail et permet de rejouer les grilles identifiées.</li>
         </ul>
@@ -597,14 +598,14 @@
   <script src="sudoku_history_import.js?v=130prod"></script>
   <script src="sudoku_history_ui.js?v=130prod"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=130prod"></script>
+  <script src="sudoku.js?v=130prod2"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
 <iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
 </div>
 <script src="sudoku_ocr_integration.js?v=130prod"></script>
-<script src="navigation130.js?v=130prod"></script>
+<script src="navigation130.js?v=130prod2"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);
