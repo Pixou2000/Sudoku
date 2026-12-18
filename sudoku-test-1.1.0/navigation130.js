@@ -89,38 +89,63 @@ function ouvrirParametres130(){
         return section;
     }
     const controles=[];
-    function option(parent,cle,texte){
-        const label=document.createElement('label');label.className='paramLigne130';
-        const nom=document.createElement('span');nom.textContent=texte;
-        const input=document.createElement('input');input.type='checkbox';input.id='param130-'+cle;input.checked=parametres130[cle];
+    const synchroniser=()=>{
+        for(const [cle,input] of controles) {
+            input.checked=parametres130[cle];
+            input.disabled=parametres130.sansAide && CLES_AIDE130.includes(cle);
+        }
+    };
+    function aideOption(parent,cle,texte,explication) {
+        const bouton=document.createElement('button');bouton.type='button';bouton.className='paramAide130';
+        bouton.textContent='?';bouton.setAttribute('aria-label','Aide : '+texte);
+        const info=document.createElement('p');info.className='paramExplication130';
+        info.id='aide-param130-'+cle;info.hidden=true;info.textContent=explication;
+        bouton.setAttribute('aria-controls',info.id);bouton.setAttribute('aria-expanded','false');
+        bouton.onclick=()=>{info.hidden=!info.hidden;bouton.setAttribute('aria-expanded',String(!info.hidden));};
+        parent.append(bouton);
+        return info;
+    }
+    function option(parent,cle,texte,explication){
+        const ligne=document.createElement('div');ligne.className='paramLigne130';
+        const label=document.createElement('label');label.className='paramLibelle130';
+        label.htmlFor='param130-'+cle;label.textContent=texte;
+        const input=document.createElement('input');input.type='checkbox';input.id=label.htmlFor;input.checked=parametres130[cle];
         input.addEventListener('change',()=>{
-            if(!enregistrerParametres130({...parametres130,[cle]:input.checked}))input.checked=parametres130[cle];
+            enregistrerParametres130({...parametres130,[cle]:input.checked});
+            synchroniser();
         });
-        label.append(nom,input);parent.append(label);
+        ligne.append(label);
+        const explicationLigne=aideOption(ligne,cle,texte,explication);
+        ligne.append(input);parent.append(ligne,explicationLigne);
         controles.push([cle,input]);
     }
     const aide=groupe('Aide au jeu');
-    option(aide,'contradictions','Signaler les contradictions');
-    option(aide,'effacementAuto','Effacer automatiquement les candidats impossibles');
-    option(aide,'griserCompletes','Griser et désactiver les chiffres complétés');
-    option(aide,'surlignerIdentiques','Surligner les chiffres identiques (double clic)');
-    option(aide,'surlignerZone','Surligner la ligne, la colonne et le bloc');
+    option(aide,'sansAide','Supprimer toute aide','Mode réflexion pure : seules les touches 1 à 9 et Annuler restent disponibles. Les aides ci-dessous sont désactivées. Les candidats et couleurs déjà saisis sont masqués sans être supprimés ; l’analyse du solveur est masquée pendant la partie. En désactivant ce mode, tu retrouveras les outils, mais les aides resteront décochées jusqu’à ce que tu les réactives.');
+    option(aide,'contradictions','Signaler les contradictions','Signale en rouge la présence du même chiffre dans une ligne, une colonne ou un bloc de 3 × 3. Ne compare pas les chiffres saisis à la solution.');
+    option(aide,'effacementAuto','Mise à jour des candidats','Lorsqu’un chiffre est placé, retire automatiquement ce chiffre des candidats des autres cellules de sa ligne, de sa colonne et de son bloc. Ne crée pas de nouveaux candidats.');
+    option(aide,'griserCompletes','Masquer les chiffres complétés','Lorsque les neuf occurrences d’un chiffre sont placées sans contradiction, sa touche est grisée, le chiffre masqué et l’ajout désactivé. Un ancien candidat peut encore être retiré.');
+    option(aide,'surlignerIdentiques','Repérer un chiffre sur la grille','Un double clic ou double toucher sur un chiffre sélectionne toutes ses occurrences et les cellules où ce chiffre est inscrit comme candidat.');
+    option(aide,'surlignerZone','Repérer la zone','Surligne la ligne, la colonne et le bloc de 3 × 3 de la cellule active.');
     const affichage=groupe('Affichage');
-    option(affichage,'chronoJeu','Afficher le temps de jeu');
-    option(affichage,'chronoTotal','Afficher le temps total');
-    const disposition=document.createElement('label');disposition.className='paramLigne130 paramDisposition130';
-    const nom=document.createElement('span');nom.textContent='Présentation des candidats';
-    const select=document.createElement('select');select.id='param130-presentationCandidats';
+    option(affichage,'chronoJeu','Afficher le temps de jeu','Affiche le temps de jeu effectif. Le chronomètre continue à être enregistré même si son affichage est désactivé ; la pause automatique est conservée.');
+    option(affichage,'chronoTotal','Afficher le temps total','Affiche le temps écoulé depuis le début de la partie, pauses comprises. Le temps total reste enregistré même si son affichage est désactivé.');
+    const disposition=document.createElement('div');disposition.className='paramLigne130 paramDisposition130';
+    const entete=document.createElement('div');entete.className='paramLibelleAide130';
+    const nom=document.createElement('label');nom.className='paramLibelle130';nom.htmlFor='param130-presentationCandidats';nom.textContent='Présentation des candidats';
+    entete.append(nom);
+    const explicationDisposition=aideOption(entete,'presentationCandidats','Présentation des candidats','Affiche les candidats dans leurs neuf positions fixes ou en ligne au centre de la cellule. Ne modifie pas les candidats mémorisés.');
+    const select=document.createElement('select');select.id=nom.htmlFor;
     for(const [val,texte] of [['positions','Positions 3 × 3'],['ligne','En ligne au centre']]){
         const opt=document.createElement('option');opt.value=val;opt.textContent=texte;select.append(opt);
     }
     select.value=parametres130.presentationCandidats;
     select.addEventListener('change',()=>{if(!enregistrerParametres130({...parametres130,presentationCandidats:select.value}))select.value=parametres130.presentationCandidats;});
-    disposition.append(nom,select);affichage.append(disposition);
+    disposition.append(entete,select,explicationDisposition);affichage.append(disposition);
+    synchroniser();
     bouton130(contenu130,'Rétablir les paramètres par défaut',()=>{
         if(!confirm('Rétablir les paramètres par défaut ?')) return;
         if(enregistrerParametres130(PARAMETRES_DEFAUT130)){
-            for(const [cle,input] of controles)input.checked=parametres130[cle];
+            synchroniser();
             select.value=parametres130.presentationCandidats;
         }
     });

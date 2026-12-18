@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 6.4";
+const VERSION_APP = "v1.3.0 TEST 7";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -82,7 +82,9 @@ let grilleCand = Array.from({ length: 9 }, () =>
 
 // Paramètres personnels, indépendants des sauvegardes de parties.
 const CLE_PARAMETRES130 = "sudoku_parametres_v1";
+const CLES_AIDE130 = ["contradictions","effacementAuto","griserCompletes","surlignerIdentiques","surlignerZone"];
 const PARAMETRES_DEFAUT130 = Object.freeze({
+    sansAide: false,
     contradictions: true,
     effacementAuto: true,
     griserCompletes: false,
@@ -99,6 +101,7 @@ function normaliserParametres130(data) {
         if (typeof valeur === "boolean" && typeof data[cle] === "boolean") resultat[cle] = data[cle];
     }
     if (["positions","ligne"].includes(data.presentationCandidats)) resultat.presentationCandidats = data.presentationCandidats;
+    if (resultat.sansAide) for(const cle of CLES_AIDE130) resultat[cle]=false;
     return resultat;
 }
 function lireParametres130() {
@@ -106,6 +109,29 @@ function lireParametres130() {
     catch (e) { console.warn("Paramètres illisibles",e); return {...PARAMETRES_DEFAUT130}; }
 }
 let parametres130 = lireParametres130();
+function sansAideJeu130() { return mode==="jeu" && parametres130.sansAide; }
+function analyseBloquee130() { return sansAideJeu130() && !partieGagnee; }
+function synchroniserModeSansAide130() {
+    const actif=sansAideJeu130();
+    document.getElementById("commandesJeu")?.classList.toggle("sansAide130",actif);
+    for(const id of ["commandesCandidats","outilsJeu130","btnEffacerCellule130","btnCandidatClavier"]) {
+        const e=document.getElementById(id);
+        if(e)e.hidden=actif;
+    }
+    const analyse=document.getElementById("analyseComparative130");
+    if(analyse)analyse.hidden=analyseBloquee130();
+    if(actif){
+        modeCandidat=false;
+        if(selectionMultiple130) reinitialiserSelection130();
+        selectedCells.clear(); // La cellule active reste sélectionnable.
+        const clavier=document.getElementById("clavier");
+        clavier?.classList.remove("mode-candidat");
+        clavier?.classList.add("mode-chiffre");
+        const crayon=document.getElementById("btnCandidatClavier");
+        crayon?.classList.remove("actif");
+        crayon?.classList.add("inactif");
+    }
+}
 function enregistrerParametres130(nouveaux) {
     const valeurs = normaliserParametres130(nouveaux);
     try { localStorage.setItem(CLE_PARAMETRES130,JSON.stringify(valeurs)); }
@@ -136,7 +162,7 @@ function ajusterCanvas() {
     const hauteur = window.visualViewport?.height || window.innerHeight;
     const grand = window.innerWidth > 850;
     // Réserver la place des quatre rangées de clavier en mode portrait.
-    const maxLargeur = grand ? largeur - 422 : largeur;
+    const maxLargeur = grand ? largeur - (sansAideJeu130()?262:422) : largeur;
     const maxHauteur = grand ? hauteur - 92 : hauteur - 265;
     tailleGrille = Math.floor(Math.max(Math.min(220,maxLargeur),Math.min(maxLargeur,maxHauteur,620)));
     const ratio = Math.max(1,window.devicePixelRatio || 1);
@@ -187,6 +213,7 @@ window.addEventListener("click", function (e) {
 // DESSIN
 // =====================================================
 function dessinerTout() {
+    synchroniserModeSansAide130();
     ctx.clearRect(0, 0, tailleGrille, tailleGrille);
 
     dessinerCouleurs();
@@ -300,7 +327,7 @@ function dessinerChiffres() {
 }
 
 function dessinerCandidats() {
-    if (candidatsMasques) return;
+    if (candidatsMasques || sansAideJeu130()) return;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -338,7 +365,7 @@ function dessinerSelection() {
     const cellules = getCellsSelectionnees();
     if (!cellules.length) return;
     const ensemble = new Set(cellules.map(({l,c})=>keyCell(l,c)));
-    ctx.strokeStyle = couleurContour130();
+    ctx.strokeStyle = sansAideJeu130() ? "#444" : couleurContour130();
     ctx.lineWidth = 3;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
@@ -360,6 +387,7 @@ function dessinerSelection() {
 }
 
 function dessinerCouleurs() {
+    if (sansAideJeu130()) return;
     for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
             const couleurs = grilleCouleur[l][c];
@@ -439,6 +467,7 @@ function dessinerCouleurs() {
 }
 
 function colorerSelection() {
+    if (sansAideJeu130()) return;
     const cellules = getCellsSelectionnees();
 
     cellules.forEach(({ l, c }) => {
@@ -694,6 +723,7 @@ function afficherBoutonCandidats() {
     document.getElementById("btnCandidat").textContent = candidatsMasques ? "Afficher candidats" : "Masquer candidats";
 }
 function toggleVisibiliteCandidats() {
+    if (sansAideJeu130()) return;
     candidatsMasques = !candidatsMasques;
     afficherBoutonCandidats();
     dessinerTout();
@@ -755,6 +785,7 @@ function nouvelleGrille() {
 }
 
 function effacerCands() {
+    if (sansAideJeu130()) return;
 
     let cellules = getCellsSelectionnees();
 
@@ -779,6 +810,7 @@ function effacerCands() {
 }
 
 function effacer(cellules = getCellsSelectionnees()) {
+    if (sansAideJeu130()) return;
 
     cellules.forEach(({ l, c }) => {
 
@@ -804,17 +836,20 @@ function effacer(cellules = getCellsSelectionnees()) {
 }
 
 function effacerBouton() {
+    if (sansAideJeu130()) return;
     if (!getCellsSelectionnees().length) return;
     sauverEtat();
     effacer();
 }
 
 function effacerCelluleActive130() {
+    if (sansAideJeu130()) return;
     if (!caseSel) return;
     sauverEtat();
     effacer([caseSel]);
 }
 function effacerBoutonCands() {
+    if (sansAideJeu130()) return;
     if (!getCellsSelectionnees().length) return;
     sauverEtat();
     effacerCands();
@@ -894,6 +929,7 @@ function supprimerCandidatAutour(l, c, n) {
 }
 
 function creerTousCandidats() {
+    if (sansAideJeu130()) return;
     if (mode !== "jeu") return;
     if (partieGagnee) return;
 
@@ -1161,6 +1197,7 @@ function mettreAJourChiffresCompletes130() {
 }
 
 function mettreAJourClavier() {
+    synchroniserModeSansAide130();
     const clavier = document.getElementById("clavier");
     const btn = document.getElementById("btnCandidatClavier");
 
@@ -1186,6 +1223,7 @@ function mettreAJourClavier() {
 // ACTIONS UTILISATEUR
 // =====================================================
 function touche(n) {
+    if(sansAideJeu130()) modeCandidat=false;
     if (partieGagnee || chiffreBloque130(n)) return;
     if (mode === "preparation") {
         const cellules = getCellsSelectionnees();
@@ -1262,6 +1300,7 @@ function toucheBouton(n) {
 }
 
 function toggleModeCandidat() {
+    if (sansAideJeu130()) return;
     modeCandidat = !modeCandidat;
 
     mettreAJourClavier();
@@ -1269,6 +1308,7 @@ function toggleModeCandidat() {
 }
 
 function getCellsSelectionnees() {
+    if(sansAideJeu130()) return caseSel?[caseSel]:[];
     if (selectedCells.size > 0) {
         let cellules = [];
         selectedCells.forEach(key => {
@@ -1282,6 +1322,7 @@ function getCellsSelectionnees() {
 }
 
 function creerCandidatsSelection() {
+    if (sansAideJeu130()) return;
     if (mode !== "jeu") return;
     if (partieGagnee) return;
 
@@ -1346,6 +1387,7 @@ function ajouterCouleurCellule(l, c, couleur) {
 }
 
 function effacerCouleurSelection(type = "toutes") {
+    if (sansAideJeu130()) return;
     const cellules = getCellsSelectionnees();
     let aReinitialiseDesCouleursCandidat = false;
 
@@ -1747,12 +1789,14 @@ function undo() {
 }
 
 function colorerSelectionBouton() {
+    if (sansAideJeu130()) return;
     if (!getCellsSelectionnees().length) return;
     sauverEtat();
     colorerSelection();
 }
 
 function effacerCouleurSelectionBouton(type) {
+    if (sansAideJeu130()) return;
     if (!getCellsSelectionnees().length) return;
     sauverEtat();
     effacerCouleurSelection(type);
@@ -1806,6 +1850,7 @@ function reinitialiserSelection130() {
     annulerGesteSelection130();
 }
 function toggleSelectionMultiple130() {
+    if (sansAideJeu130()) return;
     annulerGesteSelection130();
     selectionMultiple130=!selectionMultiple130;
     canvas.classList.toggle("selectionMultiple130",selectionMultiple130);
@@ -1837,6 +1882,7 @@ function synchroniserPalettes130() {
     }
 }
 function actualiserAnalyse130() {
+    if (analyseBloquee130()) { afficherStatsJeu(); return; }
     // Réutiliser l'analyse initiale si elle contient les statistiques détaillées
     // et recalculer la position uniquement lorsque les chiffres ont changé.
     if (mode !== "jeu" || !statsSolveur?.analyse_logique?.techniques) analyserStatsGrille();
@@ -1850,12 +1896,14 @@ function afficherZoneStats130(force=false) {
     if(!zone)return;
     zone.hidden=force?false:!zone.hidden;
     if (!zone.hidden) {
+        synchroniserModeSansAide130();
         actualiserAnalyse130();
         zone.scrollIntoView?.({block:"nearest"});
     }
 }
 
 function selectionnerToutesLesMemesValeurs(cell) {
+    if (sansAideJeu130()) return;
     const n = grille[cell.l][cell.c];
     if (n === 0) return;
 
@@ -1893,7 +1941,7 @@ canvas.addEventListener("pointerdown", (e) => {
     drag = true;
     dragSelection = false;
     pointerStartCell = celluleDepuisPoint(e.clientX,e.clientY);
-    ajoutSelection130 = selectionMultiple130 || e.shiftKey;
+    ajoutSelection130 = !sansAideJeu130() && (selectionMultiple130 || e.shiftKey);
     selectionAvantGeste130 = selectionCourante130();
     if (!toucherSimple) canvas.setPointerCapture(e.pointerId);
 });
@@ -1906,6 +1954,7 @@ canvas.addEventListener("pointermove", (e) => {
         return;
     }
     e.preventDefault();
+    if (sansAideJeu130()) return;
     const cell=celluleDepuisPoint(e.clientX,e.clientY);
     if (dragSelection || !memeCellule(cell,pointerStartCell)) {
         dragSelection=true;
