@@ -12,7 +12,7 @@ function enregistrer130(){if(restauration130||!actif130)return;try{const o=lire1
 function nouvelleIdentite130(){const stats=document.getElementById("zoneStats");if(stats)stats.hidden=true;partie130.scrollTop=0;if(actif130&&!partie130.hidden)enregistrer130();actif130=id130();}
 function planifierSauvegarde130(){if(attente130||restauration130||!actif130||partie130.hidden)return;attente130=true;queueMicrotask(()=>{attente130=false;if(!partie130.hidden)enregistrer130();});}
 function reprendre130(id){const stats=document.getElementById("zoneStats");if(stats)stats.hidden=true;partie130.scrollTop=0;const d=lire130()[id]?.data;if(!d)return;restauration130=true;try{actif130=id;chargerAutosaveLocale(d);jouer130();}finally{restauration130=false;}enregistrer130();}
-function liste130(){rubrique130('Grilles en cours');const lignes=Object.entries(lire130()).sort((a,b)=>b[1].date-a[1].date);if(!lignes.length){contenu130.textContent='Aucune grille en cours.';return;}const t=document.createElement('table');t.className='liste130';const h=t.insertRow();for(const x of ['Grille','Note','Temps','Avanc.','']){const c=document.createElement('th');c.textContent=x;h.append(c);}for(const [id,{data:d}] of lignes){const r=t.insertRow();const fixe=d.grilleFixe?.flat()||[];const g=d.grille.flat();const n=81-fixe.filter(Boolean).length;const a=g.filter((v,i)=>v&&!fixe[i]).length;const b=document.createElement('button');b.textContent=d.nom||'Sudoku';b.className='niveau-'+(d.grilleBibliotheque?.classe||'').toLowerCase();b.onclick=()=>reprendre130(id);r.insertCell().append(b);r.insertCell().textContent=d.grilleBibliotheque?.note??'—';r.insertCell().textContent=formaterTemps(d.tempsEcoule||0);r.insertCell().textContent=d.mode==='jeu'&&n?Math.round(a/n*100)+' %':'—';r.insertCell().append(bouton130(document.createDocumentFragment(),'⋯',()=>actions130(id)));}contenu130.append(t);}
+function liste130(){rubrique130('Grilles en cours');const lignes=Object.entries(lire130()).sort((a,b)=>b[1].date-a[1].date);if(!lignes.length){contenu130.textContent='Aucune grille en cours.';return;}const t=document.createElement('table');t.className='liste130';const h=t.insertRow();for(const x of ['Grille','Note','Temps','Avanc.','']){const c=document.createElement('th');c.textContent=x;h.append(c);}for(const [id,{data:d}] of lignes){const r=t.insertRow();const fixe=d.grilleFixe?.flat()||[];const g=d.grille.flat();const n=81-fixe.filter(Boolean).length;const a=g.filter((v,i)=>v&&!fixe[i]).length;const b=document.createElement('button');b.textContent=d.nom||'Sudoku';b.className='niveau-'+(d.grilleBibliotheque?.classe||'').toLowerCase();b.onclick=()=>reprendre130(id);r.insertCell().append(b);r.insertCell().textContent=d.grilleBibliotheque?.note??'—';r.insertCell().textContent=formaterTemps(d.tempsEcoule||0);r.insertCell().textContent=d.mode==='jeu'&&n?Math.round(a/n*100)+' %':'—';r.insertCell().append(bouton130(document.createDocumentFragment(),'⋯',()=>actions130(id)));}contenu130.append(t);bouton130(contenu130,'Exporter toutes les parties',exporterToutesParties130);}
 sauvegardeLocaleSilencieuse=function(){arreterTimer();enregistrer130();};
 
 function bouton130(parent,label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;parent.append(b);return b;}
@@ -36,7 +36,85 @@ function actions130(id){const e=lire130()[id];if(!e)return;rubrique130(e.data.no
  ['Renommer',()=>{const o=lire130();const n=prompt('Nouveau nom :',o[id].data.nom||'Sudoku');if(n&&n.trim()){o[id].data.nom=n.trim().slice(0,100);ecrire130(o);if(actif130===id)nomSauvegarde=o[id].data.nom;}liste130();}],
  ['Exporter',()=>exporter130({...lire130()[id].data,partieId:id,savedAt:lire130()[id].date})],
  ['Abandonner',()=>{if(confirm('Abandonner définitivement cette partie ?')){const o=lire130();delete o[id];ecrire130(o);if(actif130===id)actif130=null;}liste130();}],['Retour aux grilles',liste130]]);}
-async function exporter130(d){const nom=(d.nom||'Sudoku').replace(/[\\/:*?"<>|]/g,'_')+'.json';const f=new File([JSON.stringify(d,null,2)],nom,{type:'application/json'});const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(apple&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return;}catch(e){if(e.name==='AbortError')return;}}const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=nom;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}
+async function exporter130(d,nomFichier=null){const nom=nomFichier||(d.nom||'Sudoku').replace(/[\\/:*?"<>|]/g,'_')+'.json';const f=new File([JSON.stringify(d,null,2)],nom,{type:'application/json'});const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(apple&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return;}catch(e){if(e.name==='AbortError')return;}}const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=nom;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}
+// Export/import groupé : le fichier est indépendant du navigateur et de la version TEST/PROD.
+const FORMAT_LOT130='sudoku-parties-en-cours';
+function exporterToutesParties130(){
+    const parties=Object.entries(lire130()).map(([partieId,e])=>({...e.data,partieId,savedAt:e.date}));
+    if(!parties.length)return;
+    const date=new Date();
+    const paquet={format:FORMAT_LOT130,version:1,exportedAt:date.getTime(),parties};
+    const jour=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+    return exporter130(paquet,'Sudoku-parties-en-cours-'+jour+'.json');
+}
+function matriceLot130(m,ok){
+    return Array.isArray(m)&&m.length===9&&m.every(r=>Array.isArray(r)&&r.length===9&&r.every(ok));
+}
+function validePartieLot130(d){
+    const candidats=cell=>Array.isArray(cell)&&cell.every(c=>c&&Number.isInteger(c.n)&&c.n>=1&&c.n<=9&&typeof c.c==='string');
+    const couleurs=cell=>Array.isArray(cell)&&cell.every(c=>typeof c==='string');
+    const chiffres=n=>Number.isInteger(n)&&n>=0&&n<=9;
+    const cellule=(c)=>c===null||c===undefined||(Number.isInteger(c.l)&&Number.isInteger(c.c)&&c.l>=0&&c.l<9&&c.c>=0&&c.c<9);
+    return valideSauvegarde130(d)&&!d.partieGagnee&&
+        typeof d.partieId==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(d.partieId)&&!['__proto__','constructor','prototype'].includes(d.partieId)&&
+        (d.nom==null||typeof d.nom==='string')&&
+        matriceLot130(d.grilleFixe,c=>typeof c==='boolean')&&matriceLot130(d.grilleCand,candidats)&&matriceLot130(d.grilleCouleur,couleurs)&&
+        (d.pileUndo==null||(Array.isArray(d.pileUndo)&&d.pileUndo.every(e=>e&&matriceLot130(e.grille,chiffres)&&
+            matriceLot130(e.grilleCand,candidats)&&(e.grilleCouleur==null||matriceLot130(e.grilleCouleur,couleurs))&&cellule(e.caseSel)&&
+            (e.selectedCells==null||(Array.isArray(e.selectedCells)&&e.selectedCells.every(k=>typeof k==='string'&&/^[0-8]_[0-8]$/.test(k)))))))&&
+        (d.statsJeu==null||(typeof d.statsJeu==='object'&&!Array.isArray(d.statsJeu)))&&
+        (d.tempsJeuMs==null||(Number.isFinite(d.tempsJeuMs)&&d.tempsJeuMs>=0))&&
+        (d.tempsEcoule==null||(Number.isFinite(d.tempsEcoule)&&d.tempsEcoule>=0))&&
+        (d.tempsTotal==null||(Number.isFinite(d.tempsTotal)&&d.tempsTotal>=0))&&
+        (d.debutTotal==null||Number.isFinite(d.debutTotal));
+}
+function empreintePartieLot130(d){
+    // Le temps total continue de courir ; il ne distingue pas deux instantanés identiques.
+    // Ignorer un suffixe de tentative ajouté par l'import lui-même.
+    return JSON.stringify([String(d.nom||'Sudoku').replace(/ \(\d+\)$/,''),d.grille,d.grilleFixe,d.grilleCand,d.grilleCouleur,
+        d.mode,!!d.modeCandidat,!!d.candidatsMasques,d.couleurCandidat??'grey',d.couleurSelection??'#d43c35',d.couleurCellule??'#ffcccc',
+        tempsJeu130(d),d.debutTotal??null,{...creerStatsJeuParDefaut(),...(d.statsJeu??{})},d.pileUndo??[]]);
+}
+function importerToutesParties130(paquet){
+    if(paquet?.format!==FORMAT_LOT130||paquet.version!==1||!Array.isArray(paquet.parties)||!paquet.parties.length||
+        !paquet.parties.every(validePartieLot130))throw Error('Archive de parties en cours invalide. Aucune partie importée.');
+    // Ne jamais écraser une partie existante : une différence devient une tentative indépendante.
+    if(!partie130.hidden)enregistrer130();
+    const o=Object.assign(Object.create(null),lire130());
+    const empreintes=new Set(Object.values(o).map(e=>empreintePartieLot130(e.data)));
+    const noms=new Set(Object.values(o).map(e=>e.data.nom||'Sudoku'));
+    const codes=new Set(Object.values(o).map(e=>code130(e.data)).filter(Boolean));
+    const bilan={ajoutees:0,identiques:0,tentatives:0};
+    for(const d of paquet.parties){
+        const {partieId,savedAt,...data}=d;
+        const empreinte=empreintePartieLot130(data);
+        if(empreintes.has(empreinte)){bilan.identiques++;continue;}
+        const code=code130(data);
+        const collision=Object.hasOwn(o,partieId),memeGrille=!!code&&codes.has(code);
+        let id=collision?id130():partieId;
+        while(Object.hasOwn(o,id))id=id130();
+        if(collision||memeGrille){
+            bilan.tentatives++;
+            const base=(data.nom||'Sudoku').replace(/ \(\d+\)$/,'');
+            if(noms.has(data.nom||'Sudoku')){
+                let n=2;while(noms.has(base+' ('+n+')'))n++;
+                data.nom=base+' ('+n+')';
+            }
+        }
+        o[id]={data,date:Number.isFinite(savedAt)&&savedAt>=0?savedAt:Date.now()};
+        empreintes.add(empreinte);noms.add(data.nom||'Sudoku');if(code)codes.add(code);
+        bilan.ajoutees++;
+    }
+    // Une seule écriture : si la capacité est insuffisante, l'ancien ensemble reste intact.
+    if(bilan.ajoutees)ecrire130(o);
+    if(!partie130.hidden)arreterTimer();
+    liste130();
+    alert('Import terminé : '+bilan.ajoutees+' partie(s) ajoutée(s).\n'+bilan.identiques+
+        ' déjà présente(s).'+(bilan.tentatives?'\n'+bilan.tentatives+' nouvelle(s) tentative(s) indépendante(s).':'')+
+        '\nAucune partie existante remplacée.');
+    return bilan;
+}
+
 function code130(d){try{return d.mode==='jeu'?codeGrilleHistorique(d.grille,d.grilleFixe):null;}catch{return null;}}
 function doublonCode130(code){if(!code)return false;const matches=Object.entries(lire130()).filter(([id,e])=>code130(e.data)===code);if(!matches.length)return false;const [id,e]=matches.sort((a,b)=>b[1].date-a[1].date)[0];if(confirm('Cette grille est déjà en cours : '+e.data.nom+'.\nOK : reprendre la partie actuelle.\nAnnuler : autres options.')){reprendre130(id);return true;}return !confirm('Commencer une nouvelle tentative indépendante ?');}
 function nomTentative130(nom,code){const base=(nom||'Sudoku').replace(/ \(\d+\)$/,'');const entries=Object.values(lire130()).filter(e=>code130(e.data)===code);if(!entries.length)return nom;const noms=new Set(entries.map(e=>e.data.nom));let n=2;while(noms.has(base+' ('+n+')'))n++;return base+' ('+n+')';}

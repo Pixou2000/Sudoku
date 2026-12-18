@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 8.4";
+const VERSION_APP = "v1.3.0 TEST 8.5";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -618,7 +618,7 @@ function dessinerVictoire() {
 // SAVE / LOAD
 // =====================================================
 function sauverPartie(){const data=construireDonneesSauvegarde();data.pileUndo=pileUndo;data.partieId=actif130;data.savedAt=Date.now();exporter130(data);}
-function chargerPartie(event){const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{importer130(JSON.parse(reader.result));}catch(e){alert('Fichier de sauvegarde invalide : '+e.message);}finally{event.target.value='';}};reader.readAsText(file);}
+function chargerPartie(event){const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(reader.result);if(d?.format===FORMAT_LOT130)importerToutesParties130(d);else importer130(d);}catch(e){alert('Fichier de sauvegarde invalide : '+e.message);}finally{event.target.value='';}};reader.readAsText(file);}
 
 function afficherNomPartie() {
     // Réduire uniquement le nom affiché des grilles de bibliothèque.
