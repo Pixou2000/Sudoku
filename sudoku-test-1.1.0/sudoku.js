@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 8.3";
+const VERSION_APP = "v1.3.0 TEST 8.4";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -2037,7 +2037,8 @@ function selectionnerToutesLesMemesValeurs(cell) {
         for (let c = 0; c < 9; c++) {
             const memeChiffre = grille[l][c] === n;
 
-            const aLeCandidat = grilleCand[l][c].some(cand => cand.n === n);
+            const aLeCandidat = !candidatsMasques && grille[l][c] === 0 &&
+                grilleCand[l][c].some(cand => cand.n === n);
 
             if (memeChiffre || aLeCandidat) {
                 selectedCells.add(keyCell(l, c));

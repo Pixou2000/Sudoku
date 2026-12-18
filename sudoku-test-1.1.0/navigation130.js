@@ -124,7 +124,7 @@ function ouvrirParametres130(){
     option(aide,'contradictions','Signaler les contradictions','Signale en rouge la présence du même chiffre dans une ligne, une colonne ou un bloc de 3 × 3. Ne compare pas les chiffres saisis à la solution.');
     option(aide,'effacementAuto','Mise à jour des candidats','Lorsqu’un chiffre est placé, retire automatiquement ce chiffre des candidats des autres cellules de sa ligne, de sa colonne et de son bloc. Ne crée pas de nouveaux candidats.');
     option(aide,'griserCompletes','Masquer les chiffres complétés','Lorsque les neuf occurrences d’un chiffre sont placées sans contradiction, sa touche est grisée, le chiffre masqué et l’ajout désactivé. Un ancien candidat peut encore être retiré.');
-    option(aide,'surlignerIdentiques','Repérer un chiffre sur la grille','Un double clic ou double toucher sur un chiffre sélectionne toutes ses occurrences et les cellules où ce chiffre est inscrit comme candidat.');
+    option(aide,'surlignerIdentiques','Repérer un chiffre sur la grille','Un double clic ou double toucher sur un chiffre sélectionne toutes ses occurrences. Si les candidats sont affichés, les cellules contenant ce candidat sont aussi sélectionnées.');
     option(aide,'surlignerZone','Repérer la zone','Surligne la ligne, la colonne et le bloc de 3 × 3 de la cellule active.');
     const affichage=groupe('Affichage');
     option(affichage,'chronoJeu','Afficher le temps de jeu','Affiche le temps de jeu effectif. Le chronomètre continue à être enregistré même si son affichage est désactivé ; la pause automatique est conservée.');
