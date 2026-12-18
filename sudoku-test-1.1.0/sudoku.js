@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 8.2";
+const VERSION_APP = "v1.3.0 TEST 8.3";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -1584,7 +1584,7 @@ function actualiserStatutAnalyse130() {
     if (!zone || zone.hidden || !statut) return;
     const modifiee=mode==="jeu" && statsPosition130 && statsPosition130.cle!==clePositionAnalyse130();
     statut.hidden=!modifiee;
-    statut.textContent=modifiee?"Position modifiée : les résultats actuels sont ceux de la dernière analyse.":"";
+    statut.textContent=modifiee?"Position modifiée : le bilan restant correspond à la dernière position analysée.":"";
 }
 function afficherStatsSolveur() {
     const zone = document.getElementById("statsSolveur");
@@ -1608,7 +1608,7 @@ function afficherStatsSolveur() {
         if(position?.erreur) creer("p",position.erreur);
     }
     const initial=statsSolveur?.analyse_logique, courant=actuel?.analyse_logique;
-    creer("h4",mode==="jeu"?"Bilan initial / actuel":"Bilan initial");
+    creer("h4",mode==="jeu"?"Bilan initial / restant":"Bilan initial");
     const ligne=(libelle,x,y)=>creer("p",libelle+" : "+(mode==="jeu"?duo(x,y):format(x)));
     ligne("Cases à résoudre",initial?initial.resolues+initial.restantes:null,courant?courant.resolues+courant.restantes:null);
     ligne("Résolues en phase logique",initial?.resolues,courant?.resolues);
@@ -1624,7 +1624,7 @@ function afficherStatsSolveur() {
         creer("span","Logique / Avec guess",th).className="phasesAnalyse130";
     };
     entete("Initiale");
-    if (mode==="jeu") entete("Actuelle");
+    if (mode==="jeu") entete("Restante");
     // Les compteurs de la phase logique sont ceux d'avant la première hypothèse.
     // Les compteurs suivants incluent toutes les branches parcourues.
     const phases=(stats,k)=>{

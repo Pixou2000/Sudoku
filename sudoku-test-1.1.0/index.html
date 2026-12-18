@@ -123,7 +123,7 @@
     #clavier.mode-chiffre .num.complet130,#clavier.mode-candidat .num.complet130 {background:#e5e5e5;color:#888;border-color:#ccc;opacity:.65;cursor:default;}
     #contenu130 [hidden]{display:none!important;}
 
-    /* TEST 8.2 : page de jeu compacte, indépendante des pages d'accueil. */
+    /* TEST 8.3 : page de jeu compacte, indépendante des pages d'accueil. */
     /* La zone sûre protège les commandes des barres système d'iOS,
        y compris en paysage et quand l'application est installée. */
     body {
@@ -231,7 +231,7 @@
 
   <main id="navigation130">
 <h1>Sudoku</h1><div id="menu130"></div>
-<button id="version130" type="button">V1.3.0 TEST 8.2</button>
+<button id="version130" type="button">V1.3.0 TEST 8.3</button>
 </main>
 <main id="page130" hidden><button id="retourPage130" onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
 <div id="partie130" hidden>
@@ -357,7 +357,7 @@
       </div>
 
       <div id="aideUtilisation130" class="modal-aide-body">
-        <p><strong>Version :</strong> 1.3.0 TEST 8.2</p>
+        <p><strong>Version :</strong> 1.3.0 TEST 8.3</p>
 
         <h3>Principe</h3>
         <p>
@@ -380,7 +380,7 @@
           <li><strong>Masquer / Afficher candidats</strong> : masque ou affiche les candidats sans les effacer. Le crayon du clavier change le mode de saisie.</li>
           <li><strong>Cands sélection</strong> : crée les candidats pour les cellules sélectionnées.</li>
           <li><strong>Tous cands</strong> : crée les candidats pour toute la grille.</li>
-          <li><strong>Statistiques de la partie</strong> : affiche les statistiques du joueur, l’analyse initiale et celle de la position actuelle, sans modifier la partie. Le premier guess correspond au premier candidat ajouté avec une couleur différente de la couleur par défaut ; le nombre de cases remplies à cet instant exclut les indices de départ.</li>
+          <li><strong>Statistiques de la partie</strong> : affiche les statistiques du joueur, l’analyse initiale et l’analyse restante, sans modifier la partie. Le premier guess correspond au premier candidat ajouté avec une couleur différente de la couleur par défaut ; le nombre de cases remplies à cet instant exclut les indices de départ.</li>
           <li><strong>↶ Annuler</strong> : annule la dernière action.</li>
           <li><strong>⌫</strong> : efface la cellule active. <strong>Effacer sélection</strong> : efface chiffres et candidats des cellules sélectionnées, hors indices fixes.</li>
           <li><strong>Effacer Candidats</strong> : efface seulement les candidats.</li>
@@ -558,11 +558,11 @@
         </details>
         <h3>Analyse de la grille</h3>
         <details>
-          <summary>Bilan initial / actuel</summary>
+          <summary>Bilan initial / restant</summary>
           <div class="techniqueContenu130">
             <p><strong>Cases à résoudre :</strong> nombre de cases vides au départ de chaque analyse. Les lignes suivantes indiquent combien sont résolues sans guess par le solveur, puis combien restent lorsque ses techniques logiques sont épuisées.</p>
             <p><strong>Hypothèses (guesses) :</strong> nombre de choix de cellules pour lesquelles le solveur doit essayer une valeur. Ce compteur ne désigne pas le nombre de branches testées.</p>
-            <p>Les deux nombres de chaque ligne du bilan correspondent respectivement à l’analyse initiale et à l’analyse actuelle.</p>
+            <p>Les deux nombres de chaque ligne du bilan correspondent respectivement à l’analyse initiale et à l’analyse restante.</p>
           </div>
         </details>
         <details>
@@ -573,9 +573,10 @@
           </div>
         </details>
         <details>
-          <summary>Colonnes Initiale et Actuelle</summary>
+          <summary>Colonnes Initiale et Restante</summary>
           <div class="techniqueContenu130">
-            <p><strong>Initiale :</strong> analyse de la grille avec ses seuls indices de départ. <strong>Actuelle :</strong> nouvelle analyse d’après les chiffres déjà placés ; les candidats et couleurs du joueur ne sont pas utilisés. « Actualiser l’analyse » recalcule ce bilan après modification de la grille.</p>
+            <p><strong>Initiale :</strong> analyse de la grille avec ses seuls indices de départ.</p>
+            <p><strong>Restante :</strong> nouvelle analyse d’après les chiffres déjà placés ; les candidats et couleurs du joueur ne sont pas utilisés. « Actualiser l’analyse » recalcule ce bilan après modification de la grille.</p>
             <p>Chaque valeur x / y indique le nombre d’applications de la technique avant le premier guess (x), puis pendant la recherche avec hypothèses (y). Le second nombre inclut les branches abandonnées. Une application peut éliminer plusieurs candidats ; ce n’est donc pas nécessairement un nombre de cases résolues.</p>
             <p>La difficulté sur 10 est une estimation de notre solveur, pas une mesure absolue de la difficulté ressentie par chaque joueur.</p>
           </div>
@@ -590,7 +591,7 @@
   <script src="sudoku_history_import.js?v=130test64"></script>
   <script src="sudoku_history_ui.js?v=130test64"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=130test82"></script>
+  <script src="sudoku.js?v=130test83"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
