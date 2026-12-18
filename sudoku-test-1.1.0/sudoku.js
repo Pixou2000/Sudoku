@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 8";
+const VERSION_APP = "v1.3.0 TEST 8.1";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -305,11 +305,11 @@ function afficherVersionApp() {
 }
 
 function afficherRubriqueAide130(rubrique) {
-    const techniques=rubrique==="techniques";
-    document.getElementById("aideUtilisation130").hidden=techniques;
-    document.getElementById("aideTechniques130").hidden=!techniques;
-    document.getElementById("ongletAideUtilisation130").setAttribute("aria-pressed",String(!techniques));
-    document.getElementById("ongletAideTechniques130").setAttribute("aria-pressed",String(techniques));
+    for(const [cle,nom] of [["utilisation","Utilisation"],["techniques","Techniques"],["analyse","Analyse"]]) {
+        const actif=rubrique===cle;
+        document.getElementById("aide"+nom+"130").hidden=!actif;
+        document.getElementById("ongletAide"+nom+"130").setAttribute("aria-pressed",String(actif));
+    }
     document.getElementById("conteneurAide130").scrollTop=0;
 }
 function ouvrirAide() {
