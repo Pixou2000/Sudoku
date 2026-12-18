@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0 TEST 6.3";
+const VERSION_APP = "v1.3.0 TEST 6.4";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -1445,6 +1445,13 @@ function afficherStatsSolveur() {
         creer("p","Difficulté restante : "+(position?.note?texteNoteSudokuJS(position.note):"Non évaluée"));
         if(position?.erreur) creer("p",position.erreur);
     }
+    const initial=statsSolveur?.analyse_logique, courant=actuel?.analyse_logique;
+    creer("h4",mode==="jeu"?"Bilan initial / actuel":"Bilan initial");
+    const ligne=(libelle,x,y)=>creer("p",libelle+" : "+(mode==="jeu"?duo(x,y):format(x)));
+    ligne("Cases à résoudre",initial?initial.resolues+initial.restantes:null,courant?courant.resolues+courant.restantes:null);
+    ligne("Résolues en phase logique",initial?.resolues,courant?.resolues);
+    ligne("Restantes après phase logique",initial?.restantes,courant?.restantes);
+    ligne("Hypothèses (guesses)",statsSolveur?.guess,actuel?.guess);
     const table=creer("table");
     const tr=creer("tr",undefined,creer("thead",undefined,table));
     creer("th","Technique",tr).scope="col";
@@ -1452,7 +1459,7 @@ function afficherStatsSolveur() {
         const th=creer("th",undefined,tr);
         th.scope="col";
         creer("strong",libelle,th);
-        creer("span","Phase logique / Phase avec guess",th).className="phasesAnalyse130";
+        creer("span","Logique / Avec guess",th).className="phasesAnalyse130";
     };
     entete("Initiale");
     if (mode==="jeu") entete("Actuelle");
@@ -1480,13 +1487,6 @@ function afficherStatsSolveur() {
         const r=creer("tr",undefined,corps);
         creer("td",statsSolveur||actuel?"Aucune technique utilisée":"Analyse indisponible",r).colSpan=mode==="jeu"?3:2;
     }
-    const initial=statsSolveur?.analyse_logique, courant=actuel?.analyse_logique;
-    creer("h4",mode==="jeu"?"Bilan initial / actuel":"Bilan initial");
-    const ligne=(libelle,x,y)=>creer("p",libelle+" : "+(mode==="jeu"?duo(x,y):format(x)));
-    ligne("Cases à résoudre",initial?initial.resolues+initial.restantes:null,courant?courant.resolues+courant.restantes:null);
-    ligne("Résolues en phase logique",initial?.resolues,courant?.resolues);
-    ligne("Restantes après phase logique",initial?.restantes,courant?.restantes);
-    ligne("Hypothèses (guesses)",statsSolveur?.guess,actuel?.guess);
     const precision=creer("p","La phase avec guess comprend aussi les branches infructueuses.");
     precision.className="noteAnalyse130";
     actualiserStatutAnalyse130();
@@ -2002,6 +2002,7 @@ function creerStatsJeuParDefaut() {
         premier_usage_tous_cands: null,
 
         premier_guess: null,
+        premier_guess_cases: null,
         nb_guess: 0,
 
         effacements: 0,
@@ -2032,9 +2033,10 @@ function afficherStatsJeu() {
         ? "-"
         : formaterTemps(statsJeu.premier_usage_tous_cands);
 
-    const tPremierGuess = statsJeu.premier_guess === null
-        ? "-"
-        : formaterTemps(statsJeu.premier_guess);
+    const tPremierGuess = Number.isFinite(statsJeu.premier_guess)
+        ? formaterTemps(statsJeu.premier_guess)
+        : "-";
+    const casesPremierGuess = nbCasesPremierGuess130(statsJeu.premier_guess_cases);
 
     zone.textContent =
         "Stats joueur\n" +
@@ -2050,7 +2052,8 @@ function afficherStatsJeu() {
         "1er usage Tous cands : " + tTousCands + "\n" +
         "\n" +
         "Nb guesses : " + statsJeu.nb_guess + "\n" +
-        "1er guess : " + tPremierGuess + "\n" +
+        "1er guess (jeu) : " + tPremierGuess + "\n" +
+        "Cases remplies au 1er guess : " + (casesPremierGuess ?? "-") + "\n" +
         "\n" +
         "Effacements : " + statsJeu.effacements + "\n" +
         "Undo : " + statsJeu.undo +
@@ -2065,8 +2068,13 @@ function enregistrerGuessSiBesoin() {
         guessActif = true;
         statsJeu.nb_guess += 1;
 
-        if (statsJeu.premier_guess === null) {
+        if (statsJeu.nb_guess === 1 && statsJeu.premier_guess === null) {
+            actualiserTemps();
             statsJeu.premier_guess = tempsEcoule;
+            // Compter les cases réellement remplies, hors indices initiaux.
+            // Une case effacée ou un chiffre remplacé ne gonfle pas le compteur.
+            statsJeu.premier_guess_cases = grille.reduce((total,ligne,l)=>
+                total + ligne.filter((n,c)=>n!==0&&!grilleFixe[l][c]).length,0);
         }
 
         afficherStatsJeu();

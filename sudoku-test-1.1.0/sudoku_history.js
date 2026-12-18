@@ -9,6 +9,10 @@ let niveauPartie = null;
 let typeNiveauPartie = null;
 let partieHistoriqueEnregistree = false;
 
+function nbCasesPremierGuess130(n) {
+    return Number.isInteger(n) && n>=0 && n<=81 ? n : null;
+}
+
 // -----------------------------------------------------
 // Chargement / sauvegarde historique
 // -----------------------------------------------------
@@ -273,6 +277,7 @@ function enregistrerPartieTermineeHistorique() {
         premierGuess: (statsJeu && typeof statsJeu.premier_guess === "number")
             ? statsJeu.premier_guess
             : null,
+        premierGuessCases: nbCasesPremierGuess130(statsJeu.premier_guess_cases),
         chiffresPlaces: statsJeu?.chiffres_places ?? 0,
         undo: statsJeu?.undo ?? 0,
         effacements: statsJeu?.effacements ?? 0,

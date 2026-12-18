@@ -336,7 +336,8 @@ function ouvrirDetailHistorique130(p) {
             ["Temps de jeu",tempsHistorique130(p.temps)],
             ["Temps total",tempsHistorique130(p.tempsTotal)],
             ["Guesses",nombreHistorique130(p.nbGuess)],
-            ["Premier guess",tempsHistorique130(p.premierGuess)],
+            ["Premier guess (temps de jeu)",tempsHistorique130(p.premierGuess)],
+            ["Cases remplies au premier guess",nombreHistorique130(nbCasesPremierGuess130(p.premierGuessCases))],
             ["Chiffres placés",nombreHistorique130(p.chiffresPlaces)],
             ["Annulations (Undo)",nombreHistorique130(p.undo)],
             ["Effacements",nombreHistorique130(p.effacements)]
@@ -438,7 +439,8 @@ function exporterHistoriqueCSV() {
         "branches_solveur",
         "note",
         "classe",
-        "id_bibliotheque"
+        "id_bibliotheque",
+        "premier_guess_cases"
     ].join(";"));
 
     historiqueParties.forEach(p => {
@@ -463,7 +465,8 @@ function exporterHistoriqueCSV() {
             echapperCSV(typeof p.branchesSolveur === "number" ? p.branchesSolveur : ""),
             echapperCSV(informationsPartieHistorique130(p).note ?? ""),
             echapperCSV(informationsPartieHistorique130(p).classe ?? ""),
-            echapperCSV(p.idBibliotheque || informationsPartieHistorique130(p).entree?.id || "")
+            echapperCSV(p.idBibliotheque || informationsPartieHistorique130(p).entree?.id || ""),
+            echapperCSV(nbCasesPremierGuess130(p.premierGuessCases))
         ].join(";"));
     });
 
