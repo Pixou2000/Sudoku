@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.0";
+const VERSION_APP = "v1.3.1";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -156,15 +156,42 @@ let lastTapCell = null;
 // =====================================================
 // INITIALISATION
 // =====================================================
+// Safari peut présenter un iPad comme un Mac : les points tactiles
+// distinguent le mode bureau iPad d'un véritable ordinateur.
+function estIPad130() {
+    return /iPad/i.test(navigator.userAgent || "") ||
+        (navigator.maxTouchPoints > 1 &&
+            /Mac/i.test(navigator.platform || navigator.userAgent || ""));
+}
+function ipadPortrait130() {
+    return estIPad130() && window.innerHeight >= window.innerWidth;
+}
 function ajusterCanvas(limiteLargeur=Infinity) {
-    const largeurDisponible = document.getElementById("partie130")?.clientWidth || window.innerWidth - 16;
+    const partie = document.getElementById("partie130");
+    const tablettePortrait = ipadPortrait130();
+    partie?.classList.toggle("jeuIPad130",estIPad130());
+    partie?.classList.toggle("jeuIPadPortrait130",tablettePortrait);
+    const largeurDisponible = partie?.clientWidth || window.innerWidth - 16;
     const largeur = Math.min(largeurDisponible,1180,limiteLargeur);
     const hauteur = window.visualViewport?.height || window.innerHeight;
-    const grand = window.innerWidth > 850;
-    // Réserver la place des quatre rangées de clavier en mode portrait.
+    const grand = window.innerWidth > 850 && !tablettePortrait;
     const maxLargeur = grand ? largeur - (sansAideJeu130()?262:422) : largeur;
-    const maxHauteur = grand ? hauteur - 92 : hauteur - 265;
-    tailleGrille = Math.floor(Math.max(Math.min(220,maxLargeur),Math.min(maxLargeur,maxHauteur,620)));
+    let maxHauteur = grand ? hauteur - 92 : hauteur - 265;
+    let plafond = 620;
+    if(tablettePortrait) {
+        // La grille et toutes les commandes restent visibles ensemble sur
+        // l'iPad en portrait. Tenir compte de la hauteur réelle du clavier
+        // et de l'en-tête (ou de leur hauteur de secours si la page est cachée).
+        const jeu = document.getElementById("jeu");
+        const top = jeu?.getBoundingClientRect?.().top;
+        const haut = Number.isFinite(top)?Math.max(80,top+(window.scrollY||0)):80;
+        const commandes = document.getElementById("commandesJeu");
+        const reserveCommandes = Math.max(sansAideJeu130()?207:337,commandes?.offsetHeight||0);
+        maxHauteur = hauteur - haut - reserveCommandes - 12 - 24;
+        plafond = largeur;
+    }
+    tailleGrille = Math.floor(Math.max(Math.min(220,maxLargeur),Math.min(maxLargeur,maxHauteur,plafond)));
+    partie?.style.setProperty?.("--largeurGrille130",tailleGrille+"px");
     const ratio = Math.max(1,window.devicePixelRatio || 1);
     tailleCell = tailleGrille / 9;
     canvas.style.width = tailleGrille + "px";
@@ -177,6 +204,7 @@ function ajusterCanvas(limiteLargeur=Infinity) {
 
 // Le défilement dédié ne concerne que l'iPhone, pas l'iPad ni le Mac.
 function telephoneSelection130() {
+    if(estIPad130())return false;
     return /iPhone|iPod/i.test(navigator.userAgent || "") ||
         (navigator.maxTouchPoints > 0 && window.matchMedia?.("(pointer: coarse)").matches &&
             Math.min(window.screen?.width || Infinity,window.screen?.height || Infinity)<600);
@@ -2055,7 +2083,8 @@ function selectionnerToutesLesMemesValeurs(cell) {
 // =====================================================
 canvas.addEventListener("pointerdown", (e) => {
     if (e.isPrimary === false || (e.button !== undefined && e.button !== 0)) return;
-    const toucherSimple = e.pointerType === "touch" && !telephoneSelection130() && !selectionMultiple130;
+    // Sur iPhone et iPad, le glissement dans la grille sert à sélectionner.
+    const toucherSimple = e.pointerType === "touch" && !telephoneSelection130() && !estIPad130() && !selectionMultiple130;
     pointDepartToucher130 = toucherSimple ? {x:e.clientX,y:e.clientY} : null;
     // Ne pas empêcher le navigateur de défiler en mode tactile simple.
     if (!toucherSimple) {
