@@ -123,7 +123,7 @@
     #clavier.mode-chiffre .num.complet130,#clavier.mode-candidat .num.complet130 {background:#e5e5e5;color:#888;border-color:#ccc;opacity:.65;cursor:default;}
     #contenu130 [hidden]{display:none!important;}
 
-    /* TEST 8.5 : page de jeu compacte, indépendante des pages d'accueil. */
+    /* V1.3.2 TEST 1 : page de jeu compacte, indépendante des pages d'accueil. */
     /* La zone sûre protège les commandes des barres système d'iOS,
        y compris en paysage et quand l'application est installée. */
     body {
@@ -151,7 +151,8 @@
     #jeu {display:flex;flex-direction:row;align-items:flex-start;justify-content:center;gap:12px;margin:0;}
     #sudokuCanvas {flex:none;display:block;max-width:100%;outline:none;touch-action:manipulation;}
     #sudokuCanvas.selectionMultiple130 {touch-action:none;}
-    #partie130.jeuTelephone130 #sudokuCanvas {touch-action:none;}
+    #partie130.jeuTelephone130 #sudokuCanvas,
+    #partie130.jeuIPad130 #sudokuCanvas {touch-action:none;}
     /* iPhone : la grille est indépendante du défilement. La glissière
        dispose de sa propre zone tactile, jamais au-dessus des cellules. */
     html.pageJeuTelephone130,html.pageJeuTelephone130 body {overflow:hidden;overscroll-behavior:none;}
@@ -180,7 +181,7 @@
     #commandesJeu {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:stretch;gap:6px;width:min(410px,100%);flex:0 0 auto;}
     #clavier,#commandesCandidats {display:grid;gap:5px;grid-template-rows:repeat(4,48px);min-width:0;}
     #clavier {grid-template-columns:repeat(3,minmax(0,1fr));}
-    #clavier button {font-size:23px;min-width:0;}
+    #clavier button {font-size:23px;min-width:0;touch-action:manipulation;}
     #commandesJeu [hidden],#analyseComparative130[hidden] {display:none!important;}
     #commandesJeu.sansAide130 {grid-template-columns:minmax(0,1fr);width:min(250px,100%);}
     #commandesJeu.sansAide130 #clavier .annuler {grid-column:1/-1;}
@@ -215,6 +216,15 @@
       #commandesJeu {width:min(100%,620px);}
       #clavier,#commandesCandidats {grid-template-rows:repeat(4,42px);}
     }
+    /* iPad portrait : utiliser la hauteur plutôt que la largeur disponible. */
+    #partie130.jeuIPadPortrait130 #jeu {flex-direction:column;align-items:center;gap:12px;}
+    #partie130.jeuIPadPortrait130 #commandesJeu {width:min(100%,max(320px,var(--largeurGrille130,620px)));}
+    #partie130.jeuIPadPortrait130 #commandesJeu.sansAide130 {width:min(350px,100%);}
+    #partie130.jeuIPadPortrait130 #clavier,
+    #partie130.jeuIPadPortrait130 #commandesCandidats {grid-template-rows:repeat(4,48px);}
+    #partie130.jeuIPadPortrait130 #commandesCandidats button {font-size:clamp(12px,1.9vw,15px);}
+    #partie130.jeuIPadPortrait130 .outilsJeu130 button,
+    #partie130.jeuIPadPortrait130 .palettes130 label {font-size:clamp(11px,1.8vw,14px);}
     @media(max-width:380px) {
       .enteteJeu130 {gap:4px;}
       .enteteJeu130>button:first-child {padding:4px 6px;font-size:13px;}
@@ -231,7 +241,7 @@
 
   <main id="navigation130">
 <h1>Sudoku</h1><div id="menu130"></div>
-<button id="version130" type="button">V1.3.0 TEST 8.5</button>
+<button id="version130" type="button">V1.3.2 TEST 1</button>
 </main>
 <main id="page130" hidden><button id="retourPage130" onclick="accueil130()">‹ Accueil</button><h2 id="titre130"></h2><div id="contenu130"></div></main>
 <div id="partie130" hidden>
@@ -278,17 +288,17 @@
 
     <div id="commandesJeu">
     <div id="clavier">
-      <button id="chiffreClavier1" class="num" onclick="toucheBouton(1)">1</button>
-      <button id="chiffreClavier2" class="num" onclick="toucheBouton(2)">2</button>
-      <button id="chiffreClavier3" class="num" onclick="toucheBouton(3)">3</button>
+      <button id="chiffreClavier1" class="num" onclick="toucheClavierVirtuel130(1)">1</button>
+      <button id="chiffreClavier2" class="num" onclick="toucheClavierVirtuel130(2)">2</button>
+      <button id="chiffreClavier3" class="num" onclick="toucheClavierVirtuel130(3)">3</button>
 
-      <button id="chiffreClavier4" class="num" onclick="toucheBouton(4)">4</button>
-      <button id="chiffreClavier5" class="num" onclick="toucheBouton(5)">5</button>
-      <button id="chiffreClavier6" class="num" onclick="toucheBouton(6)">6</button>
+      <button id="chiffreClavier4" class="num" onclick="toucheClavierVirtuel130(4)">4</button>
+      <button id="chiffreClavier5" class="num" onclick="toucheClavierVirtuel130(5)">5</button>
+      <button id="chiffreClavier6" class="num" onclick="toucheClavierVirtuel130(6)">6</button>
 
-      <button id="chiffreClavier7" class="num" onclick="toucheBouton(7)">7</button>
-      <button id="chiffreClavier8" class="num" onclick="toucheBouton(8)">8</button>
-      <button id="chiffreClavier9" class="num" onclick="toucheBouton(9)">9</button>
+      <button id="chiffreClavier7" class="num" onclick="toucheClavierVirtuel130(7)">7</button>
+      <button id="chiffreClavier8" class="num" onclick="toucheClavierVirtuel130(8)">8</button>
+      <button id="chiffreClavier9" class="num" onclick="toucheClavierVirtuel130(9)">9</button>
 
       <button class="annuler" onclick="undo()" aria-label="Annuler" title="Undo">↶</button>
       <button id="btnEffacerCellule130" class="effacer" onclick="effacerCelluleActive130()" aria-label="Effacer la cellule active">⌫</button>
@@ -312,7 +322,7 @@
       <div class="palettes130">
         <label>Cellules <input id="paletteCellule130" type="color" value="#ffcccc" onchange="couleurCellule=this.value" aria-label="Couleur des cellules"></label>
         <label>Candidats <input id="paletteCandidat130" type="color" value="#808080" onchange="couleurCandidat=this.value==='#808080'?'grey':this.value;dessinerTout()" aria-label="Couleur des candidats"></label>
-        <label>Sélection <input id="paletteSelection130" type="color" value="#d43c35" onchange="couleurSelection=this.value;dessinerTout()" aria-label="Couleur du contour"></label>
+        <label>Sélection <input id="paletteSelection130" type="color" value="#d43c35" onchange="couleurSelection=this.value;dessinerTout()" aria-label="Couleur de la sélection"></label>
       </div>
       <div class="actionsCouleurs130">
         <button onclick="colorerSelectionBouton()">Colorer cellules</button>
@@ -357,7 +367,7 @@
       </div>
 
       <div id="aideUtilisation130" class="modal-aide-body">
-        <p><strong>Version :</strong> 1.3.0 TEST 8.5</p>
+        <p><strong>Version :</strong> 1.3.2 TEST 1</p>
 
         <h3>Principe</h3>
         <p>
@@ -389,9 +399,11 @@
         <h3>Sélection</h3>
         <ul>
           <li>Clic : sélection d’une cellule.</li>
-          <li>Sur iPhone, glisser sur la grille sélectionne une zone rectangulaire. La glissière à droite permet de faire défiler la page si nécessaire. Sur iPad, activer Extension sélection pour sélectionner en glissant. Avec la souris, glisser sélectionne une zone directement.</li>
+          <li>Sur iPhone et iPad, glisser sur la grille sélectionne directement une zone rectangulaire. Sur iPhone, la glissière à droite permet de faire défiler la page si nécessaire. Sur iPad, faire défiler en dehors de la grille. Avec la souris, glisser sélectionne une zone directement.</li>
           <li>Extension sélection : ajouter des cellules ou des zones à la sélection existante, même si elles ne se touchent pas. Toucher une cellule déjà sélectionnée la retire. Sur ordinateur, Maj + clic fonctionne aussi.</li>
-          <li>Double clic / double tap : sélection des mêmes chiffres et, si les candidats sont affichés, des cellules contenant ce candidat.</li>
+          <li>Double clic / double toucher sur un chiffre du clavier : sélection de toutes ses occurrences, y compris les indices de départ, et des cellules contenant ce candidat s’il est affiché. Le clic simple permet toujours la saisie.</li>
+          <li>Le contour et le fond translucide indiquent la sélection sans modifier les couleurs des cellules.</li>
+          <li>Colorer cellules : applique la couleur choisie à toutes les cellules sélectionnées, y compris les indices de départ. Plusieurs couleurs peuvent se cumuler ; Effacer couleur cellules permet de les retirer.</li>
           <li>En mode jeu, la sélection disparaît après la pose d’un chiffre, un effacement ou une action de coloration. La saisie de candidats conserve la sélection.</li>
         </ul>
 
@@ -592,14 +604,14 @@
   <script src="sudoku_history_import.js?v=130test64"></script>
   <script src="sudoku_history_ui.js?v=130test64"></script>
   <script src="sudoku-codec-v1.js"></script>
-  <script src="sudoku.js?v=130test85"></script>
+  <script src="sudoku.js?v=132test1"></script>
 
 <div id="ocrModal" hidden style="position:fixed;inset:0;background:#f7f8fa;z-index:10000;display:none;flex-direction:column">
 <div style="padding:8px;display:flex;justify-content:space-between;align-items:center"><strong>Importer une grille</strong><button onclick="fermerScanner()">Annuler</button></div>
 <iframe id="ocrFrame" title="Scanner Sudoku" style="border:0;width:100%;flex:1;min-height:0" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"></iframe>
 </div>
 <script src="sudoku_ocr_integration.js?v=130test4"></script>
-<script src="navigation130.js?v=130test85"></script>
+<script src="navigation130.js?v=132test1"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);
