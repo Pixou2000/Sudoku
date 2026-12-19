@@ -124,9 +124,65 @@ function importer130(d){if(!valideSauvegarde130(d)||d.partieGagnee)throw Error('
 async function nouvelleBibliotheque130(){
     rubrique130('Nouvelle grille');
     const zone=document.createElement('div');zone.style.cssText='display:grid;gap:8px';contenu130.append(zone);
+    const courante=()=>!page130.hidden && zone.isConnected && document.getElementById('titre130').textContent==='Nouvelle grille';
     const niveaux=['facile','moyen','difficile','expert'];
-    const boutons=niveaux.map(n=>{const b=bouton130(zone,n[0].toUpperCase()+n.slice(1)+' — Chargement…',()=>genererDepuisBouton(n));b.className='niveauChoix130 niveau-'+n;b.disabled=true;return b;});
-    await Promise.all(niveaux.map(async(n,i)=>{const b=boutons[i];const nom=n[0].toUpperCase()+n.slice(1);try{const choix=await chargerBibliotheque130(n);if(!choix.length)throw Error('Niveau absent');const e=etatBibliotheque130(n,choix);b.textContent=nom;const info=document.createElement('small');info.textContent=e.reset?'(nouveau cycle)': '('+e.disponibles.length+' disponibles)';b.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';info.style.cssText='font-size:0.75em;font-weight:normal;color:#555';b.append(info);b.disabled=!e.disponibles.length&&!e.reset;}catch(err){b.textContent=nom+' — indisponible';console.error(err);}}));
+    let ouverture=null;
+    const entrees=niveaux.map(n=>{
+        const nom=n[0].toUpperCase()+n.slice(1);
+        const b=bouton130(zone,nom,()=>ouvrir(n));
+        b.className='niveauChoix130 niveau-'+n;
+        b.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';
+        const info=document.createElement('small');info.style.cssText='font-size:0.75em;font-weight:normal;color:#555';
+        info.setAttribute('aria-live','polite');
+        b.append(info);
+        return {n,b,info,disponible:true,texte:'Chargement…'};
+    });
+    function afficher(){
+        for(const e of entrees){
+            const texte=ouverture===e.n?'Ouverture…':e.texte;
+            const attente=ouverture===e.n||e.texte==='Chargement…';
+            e.info.textContent='';
+            if(attente){
+                const sablier=document.createElement('span');
+                sablier.className='sablierBibliotheque133';
+                sablier.setAttribute('aria-hidden','true');
+                sablier.textContent='⏳';
+                e.info.append(sablier);
+            }
+            const libelle=document.createElement('span');libelle.textContent=texte;e.info.append(libelle);
+            e.b.disabled=ouverture!==null || !e.disponible;
+            e.b.setAttribute('aria-busy',String(ouverture===e.n || e.texte==='Chargement…'));
+        }
+    }
+    async function compteur(e){
+        try{
+            const choix=await chargerBibliotheque130(e.n);
+            if(!courante())return;
+            if(!choix.length)throw Error('Niveau absent');
+            const etat=etatBibliotheque130(e.n,choix);
+            e.texte=etat.reset?'(nouveau cycle)':'('+etat.disponibles.length+' disponibles)';
+            e.disponible=!!etat.disponibles.length||etat.reset;
+        }catch(err){
+            if(!courante())return;
+            e.texte='Indisponible — réessayer';e.disponible=true;console.error(err);
+        }
+        afficher();
+    }
+    async function ouvrir(n){
+        if(!courante()||ouverture!==null)return;
+        ouverture=n;afficher();
+        try{await genererDepuisBouton(n,courante);}
+        finally{
+            if(courante()){
+                ouverture=null;
+                afficher();
+                await compteur(entrees.find(e=>e.n===n));
+            }
+        }
+    }
+    afficher();
+    // L'affichage et les actions sont prêts avant de charger les fichiers.
+    await Promise.all(entrees.map(compteur));
 }
 
 function saisie130(){
