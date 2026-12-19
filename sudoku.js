@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.1";
+const VERSION_APP = "v1.3.2";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -31,10 +31,18 @@ let tailleGrille;
 let caseSel = null;
 let selectedCells = new Set();
 let selectionMultiple130 = false;
+// Critères temporaires, indépendants du contenu et des couleurs de la grille.
+const chiffresReperage130 = new Map();
+// Une couleur stable par chiffre retenu, dans l'ordre des doubles clics.
+const PALETTE_REPERAGE130 = [
+    "#ffdf00","#1768ed","#ed2424","#25b84a","#f58b00",
+    "#8439ce","#00b5c7","#df2da2","#687787"
+];
 let selectionAvantGeste130 = null;
 let ajoutSelection130 = false;
 let drag = false;
-let tapTimer = null;
+let attenteChiffre130 = null;
+const DELAI_DOUBLE_CLIC130 = 280;
 
 let mode = "preparation";
 let pileUndo = [];
@@ -137,6 +145,7 @@ function enregistrerParametres130(nouveaux) {
     try { localStorage.setItem(CLE_PARAMETRES130,JSON.stringify(valeurs)); }
     catch (e) { console.warn(e); alert("Impossible d’enregistrer les paramètres."); return false; }
     parametres130 = valeurs;
+    if (!parametres130.surlignerIdentiques) chiffresReperage130.clear();
     afficherTimer();
     mettreAJourClavier();
     afficherStatsJeu();
@@ -150,18 +159,27 @@ let pointerStartCell = null;
 let pointDepartToucher130 = null;
 const seuilToucher130 = 8; // pixels CSS
 let dragSelection = false;
-let lastTapTime = 0;
-let lastTapCell = null;
 
 // =====================================================
 // INITIALISATION
 // =====================================================
-// Safari peut présenter un iPad comme un Mac : les points tactiles
-// distinguent le mode bureau iPad d'un véritable ordinateur.
+// Safari peut présenter un appareil iOS comme un Mac. La taille physique
+// logique de l'écran (pas celle d'une fenêtre partagée) permet de distinguer
+// l'iPhone en mode ordinateur de l'iPad en mode ordinateur.
+function petitEcranTactile130() {
+    const largeur = Number(window.screen?.width) || window.innerWidth;
+    const hauteur = Number(window.screen?.height) || window.innerHeight;
+    return navigator.maxTouchPoints > 0 && Math.min(largeur,hauteur) < 600;
+}
+function identiteTelephone130() {
+    return /iPhone|iPod/i.test(navigator.userAgent || "") ||
+        /iPhone|iPod/i.test(navigator.platform || "");
+}
 function estIPad130() {
-    return /iPad/i.test(navigator.userAgent || "") ||
-        (navigator.maxTouchPoints > 1 &&
-            /Mac/i.test(navigator.platform || navigator.userAgent || ""));
+    if (/iPad/i.test(navigator.userAgent || "") || /iPad/i.test(navigator.platform || "")) return true;
+    if (identiteTelephone130() || petitEcranTactile130()) return false;
+    return navigator.maxTouchPoints > 1 &&
+        /Mac/i.test(navigator.platform || navigator.userAgent || "");
 }
 function ipadPortrait130() {
     return estIPad130() && window.innerHeight >= window.innerWidth;
@@ -169,6 +187,7 @@ function ipadPortrait130() {
 function ajusterCanvas(limiteLargeur=Infinity) {
     const partie = document.getElementById("partie130");
     const tablettePortrait = ipadPortrait130();
+    const telephonePortrait = telephoneSelection130() && window.innerHeight >= window.innerWidth;
     partie?.classList.toggle("jeuIPad130",estIPad130());
     partie?.classList.toggle("jeuIPadPortrait130",tablettePortrait);
     const largeurDisponible = partie?.clientWidth || window.innerWidth - 16;
@@ -178,6 +197,12 @@ function ajusterCanvas(limiteLargeur=Infinity) {
     const maxLargeur = grand ? largeur - (sansAideJeu130()?262:422) : largeur;
     let maxHauteur = grand ? hauteur - 92 : hauteur - 265;
     let plafond = 620;
+    if (telephonePortrait) {
+        // En portrait, la grille utilise toute la largeur. La glissière
+        // donne accès aux commandes si les barres Safari réduisent la hauteur.
+        maxHauteur = Infinity;
+        plafond = largeur;
+    }
     if(tablettePortrait) {
         // La grille et toutes les commandes restent visibles ensemble sur
         // l'iPad en portrait. Tenir compte de la hauteur réelle du clavier
@@ -205,9 +230,10 @@ function ajusterCanvas(limiteLargeur=Infinity) {
 // Le défilement dédié ne concerne que l'iPhone, pas l'iPad ni le Mac.
 function telephoneSelection130() {
     if(estIPad130())return false;
-    return /iPhone|iPod/i.test(navigator.userAgent || "") ||
-        (navigator.maxTouchPoints > 0 && window.matchMedia?.("(pointer: coarse)").matches &&
-            Math.min(window.screen?.width || Infinity,window.screen?.height || Infinity)<600);
+    return identiteTelephone130() ||
+        (petitEcranTactile130() &&
+            (/Mac/i.test(navigator.platform || navigator.userAgent || "") ||
+            window.matchMedia?.("(pointer: coarse)")?.matches));
 }
 const zoneDefilement130 = document.getElementById("partie130");
 const railDefilement130 = document.getElementById("railDefilement130");
@@ -366,6 +392,7 @@ function dessinerTout() {
 
     dessinerCouleurs();
     dessinerSurlignage();
+    dessinerFondSelection130();
     dessinerGrille();
     dessinerCandidats();
     dessinerChiffres();
@@ -509,6 +536,63 @@ function couleurContour130() {
     return couleurSelection === "rgba(255,200,200,0.5)" ? "#d43c35" : couleurSelection;
 }
 
+// Teinte temporaire : aucune modification des annotations ni des sauvegardes.
+function dessinerFondSelection130() {
+    if (chiffresReperage130.size && selectionMultiple130) {
+        dessinerFondReperage130();
+        return;
+    }
+    const cellules = getCellsSelectionnees();
+    if (!cellules.length) return;
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = sansAideJeu130() ? "#444" : couleurContour130();
+    for (const {l,c} of cellules) ctx.fillRect(c*tailleCell,l*tailleCell,tailleCell,tailleCell);
+    ctx.restore();
+}
+
+// Les couleurs de repérage sont uniquement dessinées : elles ne modifient
+// ni les couleurs manuelles ni les candidats enregistrés.
+function couleursReperageCellule130(l,c) {
+    const couleurs = [];
+    for (const [n,couleur] of chiffresReperage130) {
+        if (correspondReperage130(l,c,n)) couleurs.push(couleur);
+    }
+    return couleurs;
+}
+function dessinerFondReperage130() {
+    ctx.save();
+    ctx.globalAlpha = 0.24;
+    const w=tailleCell;
+    for (let l=0;l<9;l++) for(let c=0;c<9;c++) {
+        const couleurs=couleursReperageCellule130(l,c);
+        if (!couleurs.length) continue;
+        const x=c*w,y=l*w;
+        if(couleurs.length===1) {
+            ctx.fillStyle=couleurs[0];
+            ctx.fillRect(x,y,w,w);
+        } else if(couleurs.length===2) {
+            // Les deux couleurs restent immédiatement distinguables.
+            ctx.fillStyle=couleurs[0];
+            ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.lineTo(x,y+w);ctx.closePath();ctx.fill();
+            ctx.fillStyle=couleurs[1];
+            ctx.beginPath();ctx.moveTo(x+w,y);ctx.lineTo(x+w,y+w);ctx.lineTo(x,y+w);ctx.closePath();ctx.fill();
+        } else {
+            // Toutes les couleurs, même au-delà de trois critères.
+            ctx.save();
+            ctx.beginPath();ctx.rect(x,y,w,w);ctx.clip();
+            ctx.translate(x+w/2,y+w/2);ctx.rotate(-Math.PI/4);
+            const diag=Math.SQRT2*w,bande=diag/couleurs.length;
+            couleurs.forEach((couleur,i)=>{
+                ctx.fillStyle=couleur;
+                ctx.fillRect(-diag/2,-diag/2+i*bande,diag,bande);
+            });
+            ctx.restore();
+        }
+    }
+    ctx.restore();
+}
+
 function dessinerSelection() {
     const cellules = getCellsSelectionnees();
     if (!cellules.length) return;
@@ -619,7 +703,6 @@ function colorerSelection() {
     const cellules = getCellsSelectionnees();
 
     cellules.forEach(({ l, c }) => {
-        if (grilleFixe[l][c]) return;
         ajouterCouleurCellule(l, c, couleurCellule);
     });
 
@@ -703,6 +786,7 @@ function sauvegardeLocaleSilencieuse() {
 }
 
 function chargerAutosaveLocale(donnees = null) {
+    annulerChiffreEnAttente130();
     try {
         const brut = donnees ? JSON.stringify(donnees) : localStorage.getItem("sudoku_autosave");
         if (!brut) return;
@@ -874,6 +958,7 @@ function toggleVisibiliteCandidats() {
     if (sansAideJeu130()) return;
     candidatsMasques = !candidatsMasques;
     afficherBoutonCandidats();
+    if (chiffresReperage130.size) appliquerReperage130(chiffresReperage130.keys());
     dessinerTout();
 }
 
@@ -906,10 +991,6 @@ function nouvelleGrille() {
     longPress = false;
     partieGagnee = false;
     clearTimeout(pressTimer);
-    clearTimeout(tapTimer);
-    tapTimer = null;
-    lastTapTime = 0;
-    lastTapCell = null;
     document.getElementById("btnValider").style.display = "inline";
     document.getElementById("infoMode").style.display = "none";
     candidatsMasques = false; afficherBoutonCandidats();
@@ -1335,12 +1416,18 @@ function mettreAJourChiffresCompletes130() {
         if (!bouton) continue;
         const complet = parametres130.griserCompletes && chiffreComplet130(n);
         bouton.classList.toggle("complet130",complet);
+        const couleurRepere = selectionMultiple130 ? chiffresReperage130.get(n) : null;
+        const repere = !!couleurRepere;
+        bouton.classList.toggle("repere130",repere);
+        bouton.style.backgroundColor = repere ? couleurTransparente(couleurRepere,0.28) : "";
+        bouton.style.borderColor = repere ? couleurTransparente(couleurRepere,0.62) : "";
+        bouton.style.boxShadow = repere ? "inset 0 0 0 1px "+couleurTransparente(couleurRepere,0.62) : "";
         bouton.disabled = complet && !peutRetirerCandidatComplet130(n);
-        bouton.title = complet ? n + " : 9 chiffres placés" : "";
+        bouton.title = complet ? n + " : 9 chiffres placés" : repere ? n+" : critère de repérage (double clic pour le retirer)" : "";
         // Garder la position du bouton ; afficher le chiffre seulement pour
         // le retrait exceptionnel d'un ancien candidat encore présent.
         bouton.textContent = complet && bouton.disabled ? "" : String(n);
-        bouton.setAttribute("aria-label",complet?n+" : complet":String(n));
+        bouton.setAttribute("aria-label",(complet?n+" : complet":String(n))+(repere?" : critère de repérage":""));
     }
 }
 
@@ -1443,9 +1530,63 @@ function touche(n) {
 
 function toucheBouton(n) {
     if (partieGagnee || chiffreBloque130(n) || !getCellsSelectionnees().length) return;
+    if (mode === "jeu" && !modeCandidat && (!caseSel || grilleFixe[caseSel.l][caseSel.c])) return;
     sauverEtat();
     touche(n);
 }
+
+// Un clic simple doit attendre la fin de la fenêtre de double clic ; aucun
+// chiffre ni candidat n'est modifié si le second clic arrive à temps.
+function annulerChiffreEnAttente130() {
+    if (!attenteChiffre130) return;
+    clearTimeout(attenteChiffre130.timer);
+    attenteChiffre130 = null;
+}
+function validerChiffreEnAttente130() {
+    const attente = attenteChiffre130;
+    if (!attente) return;
+    annulerChiffreEnAttente130();
+    // Ne jamais appliquer une saisie différée à une autre partie/sélection.
+    if (document.getElementById("partie130")?.hidden || attente.grille !== grille ||
+        attente.mode !== mode || attente.candidat !== modeCandidat ||
+        attente.selection !== JSON.stringify(getCellsSelectionnees()) ||
+        attente.active !== JSON.stringify(caseSel)) return;
+    toucheBouton(attente.n);
+}
+function toucheClavierVirtuel130(n) {
+    if (partieGagnee) return;
+    if (mode !== "jeu" || sansAideJeu130() || !parametres130.surlignerIdentiques) {
+        validerChiffreEnAttente130();
+        toucheBouton(n);
+        return;
+    }
+    if (attenteChiffre130?.n === n &&
+        Date.now() - attenteChiffre130.debut <= DELAI_DOUBLE_CLIC130) {
+        annulerChiffreEnAttente130();
+        selectionnerToutesLesMemesValeurs(n);
+        return;
+    }
+    validerChiffreEnAttente130();
+    if (partieGagnee || chiffreBloque130(n)) return;
+    const attente = {n, debut:Date.now(), grille, mode, candidat:modeCandidat,
+        selection:JSON.stringify(getCellsSelectionnees()), active:JSON.stringify(caseSel), timer:null};
+    attenteChiffre130=attente;
+    attente.timer=setTimeout(()=>{
+        if(attenteChiffre130===attente) validerChiffreEnAttente130();
+    }, DELAI_DOUBLE_CLIC130);
+}
+// Un geste différent confirme immédiatement le clic simple précédent, avant
+// de changer de cellule, d'outil ou de partie. Le double clic sur la même
+// touche reste possible sur souris et écran tactile.
+function confirmerAvantAutreAction130(e) {
+    if (!attenteChiffre130) return;
+    const id = e.target?.closest?.("button")?.id;
+    if (id !== "chiffreClavier"+attenteChiffre130.n) validerChiffreEnAttente130();
+}
+document.addEventListener("pointerdown",confirmerAvantAutreAction130,true);
+document.addEventListener("click",confirmerAvantAutreAction130,true);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)validerChiffreEnAttente130();});
+window.addEventListener("pagehide",validerChiffreEnAttente130);
 
 function toggleModeCandidat() {
     if (sansAideJeu130()) return;
@@ -1517,7 +1658,6 @@ function changerCouleurSelection() {
 }
 
 function ajouterCouleurCellule(l, c, couleur) {
-    if (grilleFixe[l][c]) return;
 
     if (!Array.isArray(grilleCouleur[l][c])) {
         grilleCouleur[l][c] = [];
@@ -1540,13 +1680,11 @@ function effacerCouleurSelection(type = "toutes") {
     let aReinitialiseDesCouleursCandidat = false;
 
     cellules.forEach(({ l, c }) => {
-        if (grilleFixe[l][c]) return;
-
-        // efface la couleur de la cellule
+        // Les indices de départ peuvent être coloriés et décoloriés, mais pas modifiés.
         if (type !== "candidats") grilleCouleur[l][c] = [];
 
         // remet les candidats de la cellule à la couleur par défaut
-        if (type !== "cellules") grilleCand[l][c].forEach(cand => {
+        if (!grilleFixe[l][c] && type !== "cellules") grilleCand[l][c].forEach(cand => {
             if (cand.c !== COULEUR_CANDIDAT_DEFAUT) {
                 cand.c = COULEUR_CANDIDAT_DEFAUT;
                 aReinitialiseDesCouleursCandidat = true;
@@ -1758,10 +1896,6 @@ function genererNouvellePartie(cellsToRemove = 45) {
     longPress = false;
     partieGagnee = false;
     clearTimeout(pressTimer);
-    clearTimeout(tapTimer);
-    tapTimer = null;
-    lastTapTime = 0;
-    lastTapCell = null;
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
     candidatsMasques = false; afficherBoutonCandidats();
@@ -1828,10 +1962,6 @@ function genererNouvellePartieNiveau(niveau, entree) {
     longPress = false;
     partieGagnee = false;
     clearTimeout(pressTimer);
-    clearTimeout(tapTimer);
-    tapTimer = null;
-    lastTapTime = 0;
-    lastTapCell = null;
     document.getElementById("btnValider").style.display = "none";
     document.getElementById("infoMode").style.display = "inline";
     candidatsMasques = false; afficherBoutonCandidats();
@@ -1904,6 +2034,8 @@ async function genererDepuisBouton(niveau) {
 // UNDO
 // =====================================================
 function sauverEtat() {
+    // Une action de jeu termine la recherche ; la sélection elle-même reste utilisable.
+    chiffresReperage130.clear();
     let etat = {
         grille: JSON.parse(JSON.stringify(grille)),
         grilleCand: JSON.parse(JSON.stringify(grilleCand)),
@@ -1918,6 +2050,7 @@ function sauverEtat() {
 
 function undo() {
     if (pileUndo.length === 0) return;
+    chiffresReperage130.clear();
     if (statsJeu) statsJeu.undo += 1;
     let etat = pileUndo.pop();
 
@@ -1980,7 +2113,8 @@ function selectionCourante130() {
     return new Set(getCellsSelectionnees().map(({l,c})=>keyCell(l,c)));
 }
 function annulerGesteSelection130() {
-    clearTimeout(tapTimer); tapTimer=null; lastTapTime=0; lastTapCell=null;
+    annulerChiffreEnAttente130();
+    chiffresReperage130.clear();
     drag=false; dragSelection=false; pointerStartCell=null; pointDepartToucher130=null;
 }
 function viderSelectionApresAction130() {
@@ -2054,27 +2188,36 @@ function afficherZoneStats130(force=false) {
     }else if(!zone.hidden)zone.scrollIntoView?.({block:"nearest"});
 }
 
-function selectionnerToutesLesMemesValeurs(cell) {
-    if (sansAideJeu130()) return;
-    const n = grille[cell.l][cell.c];
-    if (n === 0) return;
-
+// Chiffres posés (indices compris) et candidats visibles sont traités
+// de la même façon. Un repérage multiple conserve leur union et les
+// intersections portent chacune des couleurs concernées.
+function correspondReperage130(l,c,n) {
+    return grille[l][c] !== 0 ? grille[l][c] === n :
+        !candidatsMasques && grilleCand[l][c].some(cand=>cand.n===n);
+}
+function appliquerReperage130(criteres) {
     selectedCells.clear();
-
-    for (let l = 0; l < 9; l++) {
-        for (let c = 0; c < 9; c++) {
-            const memeChiffre = grille[l][c] === n;
-
-            const aLeCandidat = !candidatsMasques && grille[l][c] === 0 &&
-                grilleCand[l][c].some(cand => cand.n === n);
-
-            if (memeChiffre || aLeCandidat) {
-                selectedCells.add(keyCell(l, c));
-            }
-        }
+    caseSel = null;
+    const chiffres = [...criteres];
+    if (!chiffres.length) return;
+    for(let l=0;l<9;l++) for(let c=0;c<9;c++) {
+        if(chiffres.some(n=>correspondReperage130(l,c,n))) selectedCells.add(keyCell(l,c));
     }
+}
 
-    caseSel = cell;
+function selectionnerToutesLesMemesValeurs(n) {
+    if (sansAideJeu130() || !parametres130.surlignerIdentiques || mode !== "jeu" || !Number.isInteger(n) || n<1 || n>9) return;
+    if (selectionMultiple130) {
+        if (chiffresReperage130.has(n)) chiffresReperage130.delete(n);
+        else {
+            const couleursUtilisees = new Set(chiffresReperage130.values());
+            chiffresReperage130.set(n, PALETTE_REPERAGE130.find(c=>!couleursUtilisees.has(c)));
+        }
+        appliquerReperage130(chiffresReperage130.keys());
+    } else {
+        chiffresReperage130.clear();
+        appliquerReperage130([n]);
+    }
     dessinerTout();
 }
 
@@ -2091,7 +2234,11 @@ canvas.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         focusGrille();
     }
-    if(tapTimer) { clearTimeout(tapTimer); tapTimer=null; }
+    validerChiffreEnAttente130();
+    if (chiffresReperage130.size) {
+        chiffresReperage130.clear();
+        mettreAJourChiffresCompletes130();
+    }
     drag = true;
     dragSelection = false;
     pointerStartCell = celluleDepuisPoint(e.clientX,e.clientY);
@@ -2130,30 +2277,16 @@ canvas.addEventListener("pointerup", (e) => {
     const cell=pointDepartToucher130 ? pointerStartCell : celluleDepuisPoint(e.clientX,e.clientY);
     if(!pointDepartToucher130 && !sansAideJeu130() && !memeCellule(cell,pointerStartCell))dragSelection=true;
     if (pointDepartToucher130) focusGrille();
-    const maintenant=Date.now();
-    const doubleTap=!ajoutSelection130 && !dragSelection && parametres130.surlignerIdentiques &&
-        memeCellule(cell,lastTapCell) && maintenant-lastTapTime<350 && grille[cell.l][cell.c]!==0;
     if (dragSelection) {
         remplirRectangleSelection(pointerStartCell,cell,ajoutSelection130?selectionAvantGeste130:[]);
         caseSel=cell; dessinerTout();
-        lastTapTime=0; lastTapCell=null;
     } else if (ajoutSelection130) {
         basculerCellule130(cell);
-        lastTapTime=0; lastTapCell=null;
-    } else if(doubleTap) {
-        selectionnerToutesLesMemesValeurs(cell);
-        lastTapTime=0; lastTapCell=null;
     } else {
         const meme = memeCellule(cell,caseSel) && selectedCells.size<=1;
-        if(meme) {
-            const effacerSelection=()=>{selectedCells.clear();caseSel=null;dessinerTout();tapTimer=null;};
-            if(parametres130.surlignerIdentiques && grille[cell.l][cell.c]!==0)
-                tapTimer=setTimeout(effacerSelection,350);
-            else effacerSelection();
-        } else {
-            selectedCells.clear();caseSel=cell;dessinerTout();
-        }
-        lastTapTime=maintenant;lastTapCell=cell;
+        selectedCells.clear();
+        caseSel=meme?null:cell;
+        dessinerTout();
     }
     drag=false;dragSelection=false;pointerStartCell=null;pointDepartToucher130=null;
 });
@@ -2168,6 +2301,7 @@ canvas.addEventListener("pointercancel", () => {
 function toucheClavier(e) {
     if (document.getElementById("partie130")?.hidden || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
     const key = e.key;
+    if (/^[0-9]$/.test(key) || ["n","Backspace","Delete"].includes(key)) validerChiffreEnAttente130();
 
     if (mode === "jeu" && key === "n") {
         toggleModeCandidat();

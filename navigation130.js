@@ -42,7 +42,7 @@ menu130();
             annonce.addEventListener('close',()=>{try{localStorage.setItem(cle,'1');}catch(e){console.warn('Annonce non mémorisée',e);}},{once:true});
             annonce.showModal();
         }else{
-            alert('Mise à jour majeure — Sudoku V1.3.0. Bon jeu !');
+            alert('Mise à jour majeure — Sudoku V1.3.2. Bon jeu !');
             localStorage.setItem(cle,'1');
         }
     }catch(e){console.warn('Annonce de mise à jour indisponible',e);}
@@ -218,7 +218,7 @@ function ouvrirParametres130(){
     option(aide,'contradictions','Signaler les contradictions','Signale en rouge la présence du même chiffre dans une ligne, une colonne ou un bloc de 3 × 3. Ne compare pas les chiffres saisis à la solution.');
     option(aide,'effacementAuto','Mise à jour des candidats','Lorsqu’un chiffre est placé, retire automatiquement ce chiffre des candidats des autres cellules de sa ligne, de sa colonne et de son bloc. Ne crée pas de nouveaux candidats.');
     option(aide,'griserCompletes','Masquer les chiffres complétés','Lorsque les neuf occurrences d’un chiffre sont placées sans contradiction, sa touche est grisée, le chiffre masqué et l’ajout désactivé. Un ancien candidat peut encore être retiré.');
-    option(aide,'surlignerIdentiques','Repérer un chiffre sur la grille','Un double clic ou double toucher sur un chiffre sélectionne toutes ses occurrences. Si les candidats sont affichés, les cellules contenant ce candidat sont aussi sélectionnées.');
+    option(aide,'surlignerIdentiques','Repérer un chiffre sur la grille','Un double clic ou double toucher sur un chiffre du clavier sélectionne toutes ses occurrences, y compris les indices de départ. Si les candidats sont affichés, les cellules contenant ce candidat sont aussi sélectionnées. Avec Extension sélection, chaque chiffre repéré reçoit une couleur différente (jaune, bleu, rouge puis autres couleurs). Les cellules communes affichent plusieurs couleurs. Refaire un double clic sur un chiffre retenu le retire. Désactiver Extension sélection termine le repérage multicolore. Ces couleurs sont temporaires et ne modifient pas les annotations.');
     option(aide,'surlignerZone','Repérer la zone','Surligne la ligne, la colonne et le bloc de 3 × 3 de la cellule active.');
     const affichage=groupe('Affichage');
     option(affichage,'chronoJeu','Afficher le temps de jeu','Affiche le temps de jeu effectif. Le chronomètre continue à être enregistré même si son affichage est désactivé ; la pause automatique est conservée.');
