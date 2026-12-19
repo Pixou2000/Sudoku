@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.2 TEST 1";
+const VERSION_APP = "v1.3.2 TEST 2";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -31,6 +31,8 @@ let tailleGrille;
 let caseSel = null;
 let selectedCells = new Set();
 let selectionMultiple130 = false;
+// Critères temporaires, indépendants du contenu et des couleurs de la grille.
+const chiffresReperage130 = new Set();
 let selectionAvantGeste130 = null;
 let ajoutSelection130 = false;
 let drag = false;
@@ -138,6 +140,7 @@ function enregistrerParametres130(nouveaux) {
     try { localStorage.setItem(CLE_PARAMETRES130,JSON.stringify(valeurs)); }
     catch (e) { console.warn(e); alert("Impossible d’enregistrer les paramètres."); return false; }
     parametres130 = valeurs;
+    if (!parametres130.surlignerIdentiques) chiffresReperage130.clear();
     afficherTimer();
     mettreAJourClavier();
     afficherStatsJeu();
@@ -885,6 +888,7 @@ function toggleVisibiliteCandidats() {
     if (sansAideJeu130()) return;
     candidatsMasques = !candidatsMasques;
     afficherBoutonCandidats();
+    if (chiffresReperage130.size) appliquerReperage130(chiffresReperage130);
     dessinerTout();
 }
 
@@ -1342,12 +1346,14 @@ function mettreAJourChiffresCompletes130() {
         if (!bouton) continue;
         const complet = parametres130.griserCompletes && chiffreComplet130(n);
         bouton.classList.toggle("complet130",complet);
+        const repere = selectionMultiple130 && chiffresReperage130.has(n);
+        bouton.classList.toggle("repere130",repere);
         bouton.disabled = complet && !peutRetirerCandidatComplet130(n);
-        bouton.title = complet ? n + " : 9 chiffres placés" : "";
+        bouton.title = complet ? n + " : 9 chiffres placés" : repere ? n+" : critère de repérage (double clic pour le retirer)" : "";
         // Garder la position du bouton ; afficher le chiffre seulement pour
         // le retrait exceptionnel d'un ancien candidat encore présent.
         bouton.textContent = complet && bouton.disabled ? "" : String(n);
-        bouton.setAttribute("aria-label",complet?n+" : complet":String(n));
+        bouton.setAttribute("aria-label",(complet?n+" : complet":String(n))+(repere?" : critère de repérage":""));
     }
 }
 
@@ -1954,6 +1960,8 @@ async function genererDepuisBouton(niveau) {
 // UNDO
 // =====================================================
 function sauverEtat() {
+    // Une action de jeu termine la recherche ; la sélection elle-même reste utilisable.
+    chiffresReperage130.clear();
     let etat = {
         grille: JSON.parse(JSON.stringify(grille)),
         grilleCand: JSON.parse(JSON.stringify(grilleCand)),
@@ -1968,6 +1976,7 @@ function sauverEtat() {
 
 function undo() {
     if (pileUndo.length === 0) return;
+    chiffresReperage130.clear();
     if (statsJeu) statsJeu.undo += 1;
     let etat = pileUndo.pop();
 
@@ -2031,6 +2040,7 @@ function selectionCourante130() {
 }
 function annulerGesteSelection130() {
     annulerChiffreEnAttente130();
+    chiffresReperage130.clear();
     drag=false; dragSelection=false; pointerStartCell=null; pointDepartToucher130=null;
 }
 function viderSelectionApresAction130() {
@@ -2104,27 +2114,37 @@ function afficherZoneStats130(force=false) {
     }else if(!zone.hidden)zone.scrollIntoView?.({block:"nearest"});
 }
 
-function selectionnerToutesLesMemesValeurs(n) {
-    if (sansAideJeu130() || !parametres130.surlignerIdentiques || mode !== "jeu" || !Number.isInteger(n) || n<1 || n>9) return;
-
+// Intersection des occurrences : en mode extension, tous les critères
+// doivent être présents dans la même cellule. Les candidats supplémentaires
+// restent autorisés. Un chiffre posé ne peut correspondre qu'à un seul critère.
+function appliquerReperage130(criteres) {
     selectedCells.clear();
-
+    caseSel = null;
+    const chiffres = [...criteres];
+    if (!chiffres.length) return;
     for (let l = 0; l < 9; l++) {
         for (let c = 0; c < 9; c++) {
-            const memeChiffre = grille[l][c] === n;
-
-            const aLeCandidat = !candidatsMasques && grille[l][c] === 0 &&
-                grilleCand[l][c].some(cand => cand.n === n);
-
-            if (memeChiffre || aLeCandidat) {
-                selectedCells.add(keyCell(l, c));
-            }
+            const n = grille[l][c];
+            const correspond = n !== 0
+                ? chiffres.length === 1 && n === chiffres[0]
+                : !candidatsMasques && chiffres.every(chiffre =>
+                    grilleCand[l][c].some(cand => cand.n === chiffre));
+            if (correspond) selectedCells.add(keyCell(l,c));
         }
     }
+}
 
-    // Repérage sans cellule active : évite le surlignage ligne/colonne/bloc
-    // et toute insertion accidentelle dans une cellule repérée.
-    caseSel = null;
+function selectionnerToutesLesMemesValeurs(n) {
+    if (sansAideJeu130() || !parametres130.surlignerIdentiques || mode !== "jeu" || !Number.isInteger(n) || n<1 || n>9) return;
+    if (selectionMultiple130) {
+        // Un nouveau double clic sur un critère actif le retire.
+        if (chiffresReperage130.has(n)) chiffresReperage130.delete(n);
+        else chiffresReperage130.add(n);
+        appliquerReperage130(chiffresReperage130);
+    } else {
+        chiffresReperage130.clear();
+        appliquerReperage130([n]);
+    }
     dessinerTout();
 }
 
@@ -2142,6 +2162,10 @@ canvas.addEventListener("pointerdown", (e) => {
         focusGrille();
     }
     validerChiffreEnAttente130();
+    if (chiffresReperage130.size) {
+        chiffresReperage130.clear();
+        mettreAJourChiffresCompletes130();
+    }
     drag = true;
     dragSelection = false;
     pointerStartCell = celluleDepuisPoint(e.clientX,e.clientY);
