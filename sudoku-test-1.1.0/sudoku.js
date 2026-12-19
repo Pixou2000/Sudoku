@@ -7,7 +7,7 @@ const COULEUR_CANDIDAT_DEFAUT = "grey";
 function focusGrille() {
     canvas.focus({preventScroll:true});
 }
-const VERSION_APP = "v1.3.2 TEST 3";
+const VERSION_APP = "v1.3.2 TEST 4";
 //v0.1.2: remis les bouttons Cands ON/OFF et Couleur Selection dans HTML
 //v0.2.0: ajout de fonction aide avec fenêtre popup
 //v0.2.2: Effacer couleur, efface aussi couleur des candidats des cellules selectionnées
@@ -163,12 +163,23 @@ let dragSelection = false;
 // =====================================================
 // INITIALISATION
 // =====================================================
-// Safari peut présenter un iPad comme un Mac : les points tactiles
-// distinguent le mode bureau iPad d'un véritable ordinateur.
+// Safari peut présenter un appareil iOS comme un Mac. La taille physique
+// logique de l'écran (pas celle d'une fenêtre partagée) permet de distinguer
+// l'iPhone en mode ordinateur de l'iPad en mode ordinateur.
+function petitEcranTactile130() {
+    const largeur = Number(window.screen?.width) || window.innerWidth;
+    const hauteur = Number(window.screen?.height) || window.innerHeight;
+    return navigator.maxTouchPoints > 0 && Math.min(largeur,hauteur) < 600;
+}
+function identiteTelephone130() {
+    return /iPhone|iPod/i.test(navigator.userAgent || "") ||
+        /iPhone|iPod/i.test(navigator.platform || "");
+}
 function estIPad130() {
-    return /iPad/i.test(navigator.userAgent || "") ||
-        (navigator.maxTouchPoints > 1 &&
-            /Mac/i.test(navigator.platform || navigator.userAgent || ""));
+    if (/iPad/i.test(navigator.userAgent || "") || /iPad/i.test(navigator.platform || "")) return true;
+    if (identiteTelephone130() || petitEcranTactile130()) return false;
+    return navigator.maxTouchPoints > 1 &&
+        /Mac/i.test(navigator.platform || navigator.userAgent || "");
 }
 function ipadPortrait130() {
     return estIPad130() && window.innerHeight >= window.innerWidth;
@@ -176,6 +187,7 @@ function ipadPortrait130() {
 function ajusterCanvas(limiteLargeur=Infinity) {
     const partie = document.getElementById("partie130");
     const tablettePortrait = ipadPortrait130();
+    const telephonePortrait = telephoneSelection130() && window.innerHeight >= window.innerWidth;
     partie?.classList.toggle("jeuIPad130",estIPad130());
     partie?.classList.toggle("jeuIPadPortrait130",tablettePortrait);
     const largeurDisponible = partie?.clientWidth || window.innerWidth - 16;
@@ -185,6 +197,12 @@ function ajusterCanvas(limiteLargeur=Infinity) {
     const maxLargeur = grand ? largeur - (sansAideJeu130()?262:422) : largeur;
     let maxHauteur = grand ? hauteur - 92 : hauteur - 265;
     let plafond = 620;
+    if (telephonePortrait) {
+        // En portrait, la grille utilise toute la largeur. La glissière
+        // donne accès aux commandes si les barres Safari réduisent la hauteur.
+        maxHauteur = Infinity;
+        plafond = largeur;
+    }
     if(tablettePortrait) {
         // La grille et toutes les commandes restent visibles ensemble sur
         // l'iPad en portrait. Tenir compte de la hauteur réelle du clavier
@@ -212,9 +230,10 @@ function ajusterCanvas(limiteLargeur=Infinity) {
 // Le défilement dédié ne concerne que l'iPhone, pas l'iPad ni le Mac.
 function telephoneSelection130() {
     if(estIPad130())return false;
-    return /iPhone|iPod/i.test(navigator.userAgent || "") ||
-        (navigator.maxTouchPoints > 0 && window.matchMedia?.("(pointer: coarse)").matches &&
-            Math.min(window.screen?.width || Infinity,window.screen?.height || Infinity)<600);
+    return identiteTelephone130() ||
+        (petitEcranTactile130() &&
+            (/Mac/i.test(navigator.platform || navigator.userAgent || "") ||
+            window.matchMedia?.("(pointer: coarse)")?.matches));
 }
 const zoneDefilement130 = document.getElementById("partie130");
 const railDefilement130 = document.getElementById("railDefilement130");
@@ -543,7 +562,7 @@ function couleursReperageCellule130(l,c) {
 }
 function dessinerFondReperage130() {
     ctx.save();
-    ctx.globalAlpha = 0.42;
+    ctx.globalAlpha = 0.24;
     const w=tailleCell;
     for (let l=0;l<9;l++) for(let c=0;c<9;c++) {
         const couleurs=couleursReperageCellule130(l,c);
@@ -1400,9 +1419,9 @@ function mettreAJourChiffresCompletes130() {
         const couleurRepere = selectionMultiple130 ? chiffresReperage130.get(n) : null;
         const repere = !!couleurRepere;
         bouton.classList.toggle("repere130",repere);
-        bouton.style.backgroundColor = repere ? couleurTransparente(couleurRepere,0.42) : "";
-        bouton.style.borderColor = repere ? couleurRepere : "";
-        bouton.style.boxShadow = repere ? "inset 0 0 0 1px "+couleurRepere : "";
+        bouton.style.backgroundColor = repere ? couleurTransparente(couleurRepere,0.28) : "";
+        bouton.style.borderColor = repere ? couleurTransparente(couleurRepere,0.62) : "";
+        bouton.style.boxShadow = repere ? "inset 0 0 0 1px "+couleurTransparente(couleurRepere,0.62) : "";
         bouton.disabled = complet && !peutRetirerCandidatComplet130(n);
         bouton.title = complet ? n + " : 9 chiffres placés" : repere ? n+" : critère de repérage (double clic pour le retirer)" : "";
         // Garder la position du bouton ; afficher le chiffre seulement pour
